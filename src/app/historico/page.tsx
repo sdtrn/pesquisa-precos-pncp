@@ -5,33 +5,22 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ShieldCheck,
-  Scale,
   Award,
   Users,
   Clock,
   Search,
-  Sun,
-  Moon,
-  LogOut,
   AlertTriangle,
   CheckCircle2,
   XCircle,
   Loader2,
   RefreshCw,
-  FileSpreadsheet,
   FileText,
   Activity,
-  Layers,
-  Filter,
   Eye,
   X,
-  Server,
-  Globe,
-  Database,
-  Calendar,
-  Hash,
-  Info,
 } from "lucide-react";
+import { HeaderInstitucional } from "@/components/HeaderInstitucional";
+import { usePncpTheme } from "@/components/usePncpTheme";
 
 const ADMIN_PRINCIPAL_EMAIL = "sergiodantastorres@gmail.com";
 
@@ -95,13 +84,12 @@ interface UsuarioAutenticado {
 
 export default function HistoricoPage() {
   const router = useRouter();
+  const { darkMode, toggleDarkMode } = usePncpTheme();
 
-  // Autenticação & Permissões
   const [currentUser, setCurrentUser] = useState<UsuarioAutenticado | null>(null);
   const [loading, setLoading] = useState(true);
   const [acessoRestrito, setAcessoRestrito] = useState(false);
 
-  // Dados do Histórico
   const [consultas, setConsultas] = useState<RegistroAuditoriaPncpItem[]>([]);
   const [acessos, setAcessos] = useState<RegistroAcessoPncpItem[]>([]);
   const [resumo, setResumo] = useState<ResumoHistorico>({
@@ -112,49 +100,19 @@ export default function HistoricoPage() {
     usuariosUnicosConsultando: 0,
   });
 
-  // UI States
-  const [darkMode, setDarkMode] = useState(false);
   const [abaAtiva, setAbaAtiva] = useState<"consultas" | "acessos">("consultas");
   const [termoBuscaConsultas, setTermoBuscaConsultas] = useState("");
-  const [filtroStatusConsultas, setFiltroStatusConsultas] = useState<"todos" | "sucesso" | "erro">("todos");
+  const [filtroStatusConsultas, setFiltroStatusConsultas] = useState<
+    "todos" | "sucesso" | "erro"
+  >("todos");
   const [termoBuscaAcessos, setTermoBuscaAcessos] = useState("");
   const [filtroEventoAcessos, setFiltroEventoAcessos] = useState("TODOS");
-  const [selectedConsulta, setSelectedConsulta] = useState<RegistroAuditoriaPncpItem | null>(null);
+  const [selectedConsulta, setSelectedConsulta] =
+    useState<RegistroAuditoriaPncpItem | null>(null);
 
-  // Inicialização de Dark Mode
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("pncp_theme");
-      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      const isDark = stored === "dark" || (!stored && prefersDark);
-      setDarkMode(isDark);
-      if (isDark) {
-        document.documentElement.classList.add("dark");
-      } else {
-        document.documentElement.classList.remove("dark");
-      }
-    }
-  }, []);
-
-  const toggleDarkMode = () => {
-    const next = !darkMode;
-    setDarkMode(next);
-    if (typeof window !== "undefined") {
-      if (next) {
-        document.documentElement.classList.add("dark");
-        localStorage.setItem("pncp_theme", "dark");
-      } else {
-        document.documentElement.classList.remove("dark");
-        localStorage.setItem("pncp_theme", "light");
-      }
-    }
-  };
-
-  // Carregar dados de auditoria
   const carregarHistorico = useCallback(async () => {
     setLoading(true);
     try {
-      // 1. Checagem de autenticação
       const meRes = await fetch("/api/auth/me");
       if (!meRes.ok) {
         if (meRes.status === 401) {
@@ -180,7 +138,6 @@ export default function HistoricoPage() {
         return;
       }
 
-      // 2. Carregar registros do histórico
       const histRes = await fetch("/api/historico");
       if (!histRes.ok) {
         if (histRes.status === 403) {
@@ -207,7 +164,6 @@ export default function HistoricoPage() {
     carregarHistorico();
   }, [carregarHistorico]);
 
-  // Fechar modal ao pressionar tecla Escape
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -218,7 +174,6 @@ export default function HistoricoPage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // Logout
   const handleLogout = async () => {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
@@ -228,7 +183,6 @@ export default function HistoricoPage() {
     router.push("/login");
   };
 
-  // Formatação em America/Recife
   const formatarDataRecife = (dataStr: string | null | undefined) => {
     if (!dataStr) return "N/D";
     try {
@@ -248,7 +202,6 @@ export default function HistoricoPage() {
     }
   };
 
-  // Formatação de Moeda
   const formatarMoeda = (valor: number | null | undefined) => {
     if (valor === null || valor === undefined || isNaN(valor)) return "N/D";
     return new Intl.NumberFormat("pt-BR", {
@@ -257,14 +210,13 @@ export default function HistoricoPage() {
     }).format(valor);
   };
 
-  // Filtragem de Consultas
   const consultasFiltradas = useMemo(() => {
     return consultas.filter((c) => {
-      // Status
-      if (filtroStatusConsultas === "sucesso" && c.status !== "sucesso") return false;
-      if (filtroStatusConsultas === "erro" && c.status === "sucesso") return false;
+      if (filtroStatusConsultas === "sucesso" && c.status !== "sucesso")
+        return false;
+      if (filtroStatusConsultas === "erro" && c.status === "sucesso")
+        return false;
 
-      // Busca por termos
       if (!termoBuscaConsultas.trim()) return true;
       const t = termoBuscaConsultas.toLowerCase().trim();
       return (
@@ -278,15 +230,12 @@ export default function HistoricoPage() {
     });
   }, [consultas, filtroStatusConsultas, termoBuscaConsultas]);
 
-  // Filtragem de Acessos
   const acessosFiltrados = useMemo(() => {
     return acessos.filter((a) => {
-      // Evento
       if (filtroEventoAcessos !== "TODOS" && a.evento !== filtroEventoAcessos) {
         return false;
       }
 
-      // Busca
       if (!termoBuscaAcessos.trim()) return true;
       const t = termoBuscaAcessos.toLowerCase().trim();
       return (
@@ -299,54 +248,53 @@ export default function HistoricoPage() {
     });
   }, [acessos, filtroEventoAcessos, termoBuscaAcessos]);
 
-  // Badge de Evento de Acesso
   const renderBadgeEvento = (evento: string) => {
     switch (evento) {
       case "LOGIN_SUCESSO":
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/25">
             LOGIN_SUCESSO
           </span>
         );
       case "LOGIN_PENDENTE":
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/25">
             LOGIN_PENDENTE
           </span>
         );
       case "LOGIN_FALHA":
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-800">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-800 dark:text-rose-300 border border-rose-500/25">
             LOGIN_FALHA
           </span>
         );
       case "CADASTRO_SOLICITADO":
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-800">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/10 text-sky-800 dark:text-sky-300 border border-sky-500/25">
             CADASTRO_SOLICITADO
           </span>
         );
       case "USUARIO_APROVADO":
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-teal-100 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border border-teal-300 dark:border-teal-800">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-teal-500/10 text-teal-800 dark:text-teal-300 border border-teal-500/25">
             USUARIO_APROVADO
           </span>
         );
       case "USUARIO_DESATIVADO":
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-orange-100 dark:bg-orange-950/60 text-orange-800 dark:text-orange-300 border border-orange-300 dark:border-orange-800">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-orange-500/10 text-orange-800 dark:text-orange-300 border border-orange-500/25">
             USUARIO_DESATIVADO
           </span>
         );
       case "LOGOUT":
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-500/10 text-slate-700 dark:text-slate-300 border border-slate-500/20">
             LOGOUT
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-500/10 text-slate-700 dark:text-slate-300">
             {evento}
           </span>
         );
@@ -354,119 +302,47 @@ export default function HistoricoPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
-      {/* Top Institutional Ribbon */}
-      <div className="bg-gradient-to-r from-[#0F2442] via-[#1B365D] to-[#0F2442] text-white px-4 py-1.5 text-xs select-none">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 font-medium tracking-wide">
-            <Scale className="w-3.5 h-3.5 text-[#D4AF37]" />
-            <span>
-              GOVERNANÇA EM CONTRATAÇÕES PÚBLICAS • LEI Nº 14.133/2021 • IN SEGES/ME Nº 65/2021
-            </span>
-          </div>
-          <div className="flex items-center gap-3 text-slate-200">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[#F3E5AB]">
-              <Award className="w-3.5 h-3.5 text-[#D4AF37]" />
-              Desenvolvido por Sérgio Dantas Torres
-            </span>
-          </div>
-        </div>
-      </div>
+    <div className="min-h-screen flex flex-col text-slate-900 dark:text-slate-100">
+      <HeaderInstitucional
+        darkMode={darkMode}
+        onToggleDarkMode={toggleDarkMode}
+        activeRoute="/historico"
+        usuarioLogado={currentUser}
+        onLogout={handleLogout}
+      />
 
-      {/* Main Navigation Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#1B365D] to-[#0F2442] flex items-center justify-center shadow-md border border-[#D4AF37]/40 shrink-0">
-              <ShieldCheck className="w-6 h-6 text-[#D4AF37]" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-heading text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-                  Histórico de Auditoria Geral
-                </h1>
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-[#1B365D]/10 dark:bg-[#D4AF37]/20 text-[#1B365D] dark:text-[#F3E5AB] border border-[#1B365D]/20 dark:border-[#D4AF37]/30">
-                  Painel de Governança
-                </span>
-              </div>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
-                Rastreabilidade de pesquisas de preços, logs de autenticação e dossiês técnicos
-              </p>
-            </div>
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-6">
+        {/* Compact Editorial Header */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.09em] text-sky-700 dark:text-sky-400">
+              Governança & Auditoria
+            </p>
+            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mt-0.5">
+              Histórico de Auditoria Geral
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
+              Rastreabilidade de pesquisas de preços, logs de autenticação e dossiês técnicos
+            </p>
           </div>
 
-          {/* Navigation Links and Action Bar */}
-          <nav className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors"
-            >
-              <span>Pesquisa de Preços</span>
-            </Link>
-
-            <Link
-              href="/usuarios"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors"
-            >
-              <Users className="w-3.5 h-3.5 text-[#B59410]" />
-              <span>Gestão de Usuários</span>
-            </Link>
-
-            <Link
-              href="/historico"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-[#1B365D] dark:bg-[#1B365D] shadow-sm border border-[#D4AF37]/50"
-            >
-              <Clock className="w-3.5 h-3.5 text-[#D4AF37]" />
-              <span>Histórico de Auditoria</span>
-            </Link>
-
-            {/* Dark Mode Toggle */}
+          {!loading && !acessoRestrito && (
             <button
               type="button"
-              onClick={toggleDarkMode}
-              aria-label="Alternar tema claro ou escuro"
-              className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors"
-              title={darkMode ? "Mudar para modo claro" : "Mudar para modo escuro"}
+              onClick={carregarHistorico}
+              className="btn-glass inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold self-start sm:self-auto"
+              title="Atualizar dados de auditoria"
             >
-              {darkMode ? (
-                <Sun className="w-4 h-4 text-amber-400" />
-              ) : (
-                <Moon className="w-4 h-4 text-slate-700" />
-              )}
+              <RefreshCw className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+              <span>Atualizar</span>
             </button>
-
-            {/* User Profile & Logout */}
-            {currentUser && (
-              <div className="flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-700">
-                <div className="hidden sm:flex flex-col text-right">
-                  <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-tight">
-                    {currentUser.nome}
-                  </span>
-                  <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
-                    {currentUser.perfil.toUpperCase()}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 transition-colors"
-                  title="Encerrar sessão"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Sair</span>
-                </button>
-              </div>
-            )}
-          </nav>
+          )}
         </div>
-      </header>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         {/* Loading Spinner */}
         {loading && (
-          <div className="flex flex-col items-center justify-center py-20 text-slate-500">
-            <Loader2 className="w-8 h-8 animate-spin text-[#1B365D] dark:text-[#D4AF37] mb-3" />
+          <div className="glass-panel rounded-3xl flex flex-col items-center justify-center py-20 text-slate-500 dark:text-slate-400">
+            <Loader2 className="w-8 h-8 animate-spin text-sky-600 dark:text-sky-400 mb-3" />
             <p className="text-sm">Carregando registros de auditoria e segurança...</p>
           </div>
         )}
@@ -475,21 +351,24 @@ export default function HistoricoPage() {
         {!loading && acessoRestrito && (
           <div
             role="alert"
-            className="p-6 rounded-2xl border border-amber-300 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 space-y-4"
+            className="p-6 rounded-3xl glass-panel border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 space-y-4"
           >
             <div className="flex items-start gap-3">
               <AlertTriangle className="w-6 h-6 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <div>
-                <h2 className="text-lg font-bold">Acesso Restrito ao Painel de Auditoria</h2>
+                <h2 className="text-lg font-bold">
+                  Acesso Restrito ao Painel de Auditoria
+                </h2>
                 <p className="text-sm mt-1 text-amber-800 dark:text-amber-300">
-                  O painel de histórico geral de auditoria e registros de acesso é restrito
-                  exclusivamente a administradores. Seu perfil atual é{" "}
-                  <strong>{currentUser?.perfil ? currentUser.perfil.toUpperCase() : "CONSULTA"}</strong>.
+                  O painel de histórico geral de auditoria e registros de acesso é restrito exclusivamente a administradores. Seu perfil atual é{" "}
+                  <strong>
+                    {currentUser?.perfil ? currentUser.perfil.toUpperCase() : "CONSULTA"}
+                  </strong>
+                  .
                 </p>
                 <p className="text-xs mt-2 text-amber-700 dark:text-amber-400">
-                  Para visualizar seu próprio histórico individual de pesquisas, utilize o botão na
-                  tela inicial ou contate o administrador principal em{" "}
-                  <code className="font-mono bg-amber-100 dark:bg-amber-900/50 px-1 py-0.5 rounded">
+                  Para visualizar seu próprio histórico individual de pesquisas, utilize o botão na tela inicial ou contate o administrador principal em{" "}
+                  <code className="font-mono bg-amber-500/15 px-1.5 py-0.5 rounded">
                     {ADMIN_PRINCIPAL_EMAIL}
                   </code>
                   .
@@ -499,7 +378,7 @@ export default function HistoricoPage() {
             <div className="pt-2">
               <Link
                 href="/"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-[#1B365D] hover:bg-[#152a4a] transition-all"
+                className="btn-ocean-primary inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold"
               >
                 Retornar à Pesquisa de Preços
               </Link>
@@ -510,79 +389,75 @@ export default function HistoricoPage() {
         {/* Admin Content */}
         {!loading && !acessoRestrito && (
           <>
-            {/* KPI Cards */}
+            {/* Liquid Glass KPI Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {/* Card 1: Total Consultas */}
-              <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm flex items-center justify-between">
+              <div className="glass-panel glass-panel-hover rounded-2xl p-5 flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                     Total de Consultas
                   </p>
-                  <p className="text-2xl font-bold font-heading text-slate-900 dark:text-white mt-1">
+                  <p className="text-2xl font-extrabold font-heading text-slate-900 dark:text-white mt-1 tabular-nums">
                     {resumo.totalConsultas}
                   </p>
                 </div>
-                <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-950/50 flex items-center justify-center border border-blue-200 dark:border-blue-800">
-                  <Activity className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                <div className="w-10 h-10 rounded-xl bg-sky-500/12 border border-sky-500/20 flex items-center justify-center text-sky-700 dark:text-sky-300">
+                  <Activity className="w-5 h-5" />
                 </div>
               </div>
 
-              {/* Card 2: Sucesso */}
-              <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm flex items-center justify-between">
+              <div className="glass-panel glass-panel-hover rounded-2xl p-5 flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                     Consultas com Sucesso
                   </p>
-                  <p className="text-2xl font-bold font-heading text-emerald-600 dark:text-emerald-400 mt-1">
+                  <p className="text-2xl font-extrabold font-heading text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
                     {resumo.consultasSucesso}
                   </p>
                 </div>
-                <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center border border-emerald-200 dark:border-emerald-800">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/12 border border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                  <CheckCircle2 className="w-5 h-5" />
                 </div>
               </div>
 
-              {/* Card 3: Usuários Distintos */}
-              <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm flex items-center justify-between">
+              <div className="glass-panel glass-panel-hover rounded-2xl p-5 flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                     Usuários Distintos
                   </p>
-                  <p className="text-2xl font-bold font-heading text-indigo-600 dark:text-indigo-400 mt-1">
+                  <p className="text-2xl font-extrabold font-heading text-cyan-700 dark:text-cyan-300 mt-1 tabular-nums">
                     {resumo.usuariosUnicosConsultando}
                   </p>
                 </div>
-                <div className="w-10 h-10 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 flex items-center justify-center border border-indigo-200 dark:border-indigo-800">
-                  <Users className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                <div className="w-10 h-10 rounded-xl bg-cyan-500/12 border border-cyan-500/20 flex items-center justify-center text-cyan-700 dark:text-cyan-300">
+                  <Users className="w-5 h-5" />
                 </div>
               </div>
 
-              {/* Card 4: Registros de Acesso */}
-              <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm flex items-center justify-between">
+              <div className="glass-panel glass-panel-hover rounded-2xl p-5 flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                     Registros de Acesso
                   </p>
-                  <p className="text-2xl font-bold font-heading text-[#B59410] dark:text-[#D4AF37] mt-1">
+                  <p className="text-2xl font-extrabold font-heading text-sky-700 dark:text-sky-300 mt-1 tabular-nums">
                     {resumo.totalAcessos}
                   </p>
                 </div>
-                <div className="w-10 h-10 rounded-lg bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center border border-amber-200 dark:border-amber-800">
-                  <Clock className="w-5 h-5 text-[#B59410] dark:text-[#D4AF37]" />
+                <div className="w-10 h-10 rounded-xl bg-sky-500/12 border border-sky-500/20 flex items-center justify-center text-sky-700 dark:text-sky-300">
+                  <Clock className="w-5 h-5" />
                 </div>
               </div>
             </div>
 
             {/* Navigation Tabs Switcher */}
-            <div className="border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="inline-flex items-center gap-1.5 p-1 rounded-2xl glass-panel">
                 <button
                   type="button"
                   onClick={() => setAbaAtiva("consultas")}
-                  className={`pb-3 text-sm font-semibold border-b-2 flex items-center gap-2 transition-all ${
+                  className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all ${
                     abaAtiva === "consultas"
-                      ? "border-[#1B365D] dark:border-[#D4AF37] text-[#1B365D] dark:text-[#F3E5AB]"
-                      : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
+                      ? "bg-gradient-to-r from-[#0b4a75] via-[#0369a1] to-[#0891b2] text-white shadow-ocean-glow"
+                      : "text-slate-600 dark:text-slate-300 hover:bg-sky-500/10"
                   }`}
                 >
                   <Activity className="w-4 h-4" />
@@ -592,34 +467,22 @@ export default function HistoricoPage() {
                 <button
                   type="button"
                   onClick={() => setAbaAtiva("acessos")}
-                  className={`pb-3 text-sm font-semibold border-b-2 flex items-center gap-2 transition-all ${
+                  className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all ${
                     abaAtiva === "acessos"
-                      ? "border-[#1B365D] dark:border-[#D4AF37] text-[#1B365D] dark:text-[#F3E5AB]"
-                      : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
+                      ? "bg-gradient-to-r from-[#0b4a75] via-[#0369a1] to-[#0891b2] text-white shadow-ocean-glow"
+                      : "text-slate-600 dark:text-slate-300 hover:bg-sky-500/10"
                   }`}
                 >
                   <ShieldCheck className="w-4 h-4" />
                   <span>Acessos & Logins ({acessos.length})</span>
                 </button>
               </div>
-
-              {/* Refresh button */}
-              <button
-                type="button"
-                onClick={carregarHistorico}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors mb-2"
-                title="Atualizar dados de auditoria"
-              >
-                <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
-                <span>Atualizar</span>
-              </button>
             </div>
 
             {/* ABA 1: CONSULTAS REALIZADAS */}
             {abaAtiva === "consultas" && (
               <div className="space-y-4">
-                {/* Search & Status Filters */}
-                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+                <div className="glass-panel p-4 rounded-2xl flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
                   <div className="relative flex-1">
                     <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
@@ -627,17 +490,17 @@ export default function HistoricoPage() {
                       placeholder="Filtrar por objeto, termos, solicitante, e-mail ou UF..."
                       value={termoBuscaConsultas}
                       onChange={(e) => setTermoBuscaConsultas(e.target.value)}
-                      className="w-full pl-9 pr-4 py-2 rounded-lg text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1B365D] dark:focus:ring-[#D4AF37]"
+                      className="input-glass w-full pl-9 pr-4 py-2 rounded-xl text-sm placeholder-slate-400"
                     />
                   </div>
 
-                  <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700">
+                  <div className="flex items-center gap-1.5 bg-slate-900/[0.04] dark:bg-white/[0.04] p-1 rounded-xl border border-slate-900/[0.07] dark:border-white/[0.08]">
                     <button
                       type="button"
                       onClick={() => setFiltroStatusConsultas("todos")}
-                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                         filtroStatusConsultas === "todos"
-                          ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm"
+                          ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-glass-sm"
                           : "text-slate-600 dark:text-slate-400"
                       }`}
                     >
@@ -646,9 +509,9 @@ export default function HistoricoPage() {
                     <button
                       type="button"
                       onClick={() => setFiltroStatusConsultas("sucesso")}
-                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                         filtroStatusConsultas === "sucesso"
-                          ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 font-semibold shadow-sm"
+                          ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 font-semibold"
                           : "text-slate-600 dark:text-slate-400 hover:text-emerald-700"
                       }`}
                     >
@@ -657,9 +520,9 @@ export default function HistoricoPage() {
                     <button
                       type="button"
                       onClick={() => setFiltroStatusConsultas("erro")}
-                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                         filtroStatusConsultas === "erro"
-                          ? "bg-rose-100 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 font-semibold shadow-sm"
+                          ? "bg-rose-500/15 text-rose-800 dark:text-rose-200 font-semibold"
                           : "text-slate-600 dark:text-slate-400 hover:text-rose-700"
                       }`}
                     >
@@ -669,10 +532,10 @@ export default function HistoricoPage() {
                 </div>
 
                 {/* Consultas Table */}
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+                <div className="glass-panel rounded-3xl overflow-hidden shadow-glass-md">
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
-                      <thead className="bg-slate-50 dark:bg-slate-800/80 text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
+                      <thead className="bg-slate-900/[0.03] dark:bg-white/[0.03] text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider border-b border-slate-900/[0.08] dark:border-white/[0.08]">
                         <tr>
                           <th scope="col" className="px-5 py-3.5">
                             Data / Horário (Recife) & Duração
@@ -694,7 +557,7 @@ export default function HistoricoPage() {
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                      <tbody className="divide-y divide-slate-900/[0.06] dark:divide-white/[0.06]">
                         {consultasFiltradas.length === 0 ? (
                           <tr>
                             <td
@@ -708,25 +571,25 @@ export default function HistoricoPage() {
                           consultasFiltradas.map((c) => (
                             <tr
                               key={c.id}
-                              className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                              className="hover:bg-sky-500/[0.045] transition-colors"
                             >
-                              {/* Data/Hora & Duração */}
                               <td className="px-5 py-4 whitespace-nowrap">
-                                <div className="font-semibold text-slate-900 dark:text-white text-xs">
+                                <div className="font-semibold text-slate-900 dark:text-white text-xs font-mono tabular-nums">
                                   {formatarDataRecife(c.executado_em)}
                                 </div>
-                                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1 font-mono">
-                                  <Clock className="w-3 h-3 text-[#B59410]" />
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1 font-mono tabular-nums">
+                                  <Clock className="w-3 h-3 text-sky-600 dark:text-cyan-400" />
                                   <span>
-                                    {c.duracao_segundos !== null ? `${c.duracao_segundos}s` : "N/D"}
+                                    {c.duracao_segundos !== null
+                                      ? `${c.duracao_segundos}s`
+                                      : "N/D"}
                                   </span>
                                 </div>
                               </td>
 
-                              {/* Solicitante */}
                               <td className="px-5 py-4">
                                 <div className="flex items-center gap-2.5">
-                                  <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center font-bold text-xs text-slate-700 dark:text-slate-200 uppercase">
+                                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#0b4a75] to-[#0891b2] text-white flex items-center justify-center font-bold text-xs uppercase shrink-0">
                                     {(c.usuario_nome || "U")
                                       .split(" ")
                                       .map((p) => p[0])
@@ -742,11 +605,11 @@ export default function HistoricoPage() {
                                     </div>
                                     <div className="mt-0.5">
                                       {c.usuario_perfil === "admin" ? (
-                                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300">
+                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
                                           Admin
                                         </span>
                                       ) : (
-                                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20">
                                           Consulta
                                         </span>
                                       )}
@@ -755,7 +618,6 @@ export default function HistoricoPage() {
                                 </div>
                               </td>
 
-                              {/* Objeto Consultado */}
                               <td className="px-5 py-4 max-w-xs">
                                 <p className="font-semibold text-xs text-slate-900 dark:text-white line-clamp-2">
                                   {c.descricao_objeto}
@@ -768,7 +630,7 @@ export default function HistoricoPage() {
                                       .map((termo, idx) => (
                                         <span
                                           key={idx}
-                                          className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                                          className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] bg-slate-900/[0.04] dark:bg-white/[0.06] text-slate-700 dark:text-slate-300"
                                         >
                                           {termo.trim()}
                                         </span>
@@ -777,41 +639,41 @@ export default function HistoricoPage() {
                                 )}
                               </td>
 
-                              {/* Escopo & Parâmetros */}
                               <td className="px-5 py-4 text-xs text-slate-600 dark:text-slate-400">
                                 <div className="font-medium text-slate-800 dark:text-slate-200">
                                   {c.escopo_orgaos || "Todos os Órgãos"}{" "}
                                   {c.regiao_ou_uf && `(${c.regiao_ou_uf})`}
                                 </div>
                                 {c.apenas_municipios_bilionarios && (
-                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#D4AF37]/20 text-[#B59410] dark:text-[#F3E5AB] mt-0.5">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/10 text-sky-800 dark:text-sky-200 border border-sky-500/20 mt-1">
                                     Municípios ≥ R$ 1 Bi
                                   </span>
                                 )}
                                 <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                                  {c.periodo_pesquisa || "1 ano"} • {c.criterio_classificacao || "Menor Preço"}
+                                  {c.periodo_pesquisa || "1 ano"} •{" "}
+                                  {c.criterio_classificacao || "Menor Preço"}
                                 </div>
                               </td>
 
-                              {/* Resultados & Média */}
                               <td className="px-5 py-4 text-xs">
-                                <div className="font-semibold text-slate-900 dark:text-white">
+                                <div className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
                                   {formatarMoeda(c.media_estimada)}
                                 </div>
                                 <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                                  Encontrados: {c.total_encontrados} • Válidos: {c.total_selecionados} • Descartados: {c.total_descartados}
+                                  Encontrados: {c.total_encontrados} • Válidos:{" "}
+                                  {c.total_selecionados} • Descartados:{" "}
+                                  {c.total_descartados}
                                 </div>
                               </td>
 
-                              {/* Status & Ação Detalhes */}
                               <td className="px-5 py-4 text-right whitespace-nowrap">
                                 <div className="flex items-center justify-end gap-2">
                                   {c.status === "sucesso" ? (
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/25">
                                       Sucesso
                                     </span>
                                   ) : (
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-800 dark:text-rose-300 border border-rose-500/25">
                                       Erro
                                     </span>
                                   )}
@@ -819,9 +681,9 @@ export default function HistoricoPage() {
                                   <button
                                     type="button"
                                     onClick={() => setSelectedConsulta(c)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-[#1B365D] hover:bg-[#152a4a] dark:bg-[#1B365D] dark:hover:bg-[#234574] shadow-sm transition-all"
+                                    className="btn-ocean-primary inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold"
                                   >
-                                    <Eye className="w-3.5 h-3.5 text-[#D4AF37]" />
+                                    <Eye className="w-3.5 h-3.5" />
                                     <span>Detalhes</span>
                                   </button>
                                 </div>
@@ -839,8 +701,7 @@ export default function HistoricoPage() {
             {/* ABA 2: ACESSOS & LOGINS */}
             {abaAtiva === "acessos" && (
               <div className="space-y-4">
-                {/* Search & Event Filters */}
-                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+                <div className="glass-panel p-4 rounded-2xl flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
                   <div className="relative flex-1">
                     <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
@@ -848,7 +709,7 @@ export default function HistoricoPage() {
                       placeholder="Filtrar por e-mail informado, nome, IP ou detalhes..."
                       value={termoBuscaAcessos}
                       onChange={(e) => setTermoBuscaAcessos(e.target.value)}
-                      className="w-full pl-9 pr-4 py-2 rounded-lg text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1B365D] dark:focus:ring-[#D4AF37]"
+                      className="input-glass w-full pl-9 pr-4 py-2 rounded-xl text-sm placeholder-slate-400"
                     />
                   </div>
 
@@ -859,25 +720,28 @@ export default function HistoricoPage() {
                     <select
                       value={filtroEventoAcessos}
                       onChange={(e) => setFiltroEventoAcessos(e.target.value)}
-                      className="py-1.5 px-3 rounded-lg text-xs font-medium bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1B365D]"
+                      className="input-glass py-1.5 px-3 rounded-xl text-xs font-medium"
                     >
                       <option value="TODOS">Todos os Eventos</option>
                       <option value="LOGIN_SUCESSO">LOGIN_SUCESSO</option>
                       <option value="LOGIN_PENDENTE">LOGIN_PENDENTE</option>
                       <option value="LOGIN_FALHA">LOGIN_FALHA</option>
-                      <option value="CADASTRO_SOLICITADO">CADASTRO_SOLICITADO</option>
+                      <option value="CADASTRO_SOLICITADO">
+                        CADASTRO_SOLICITADO
+                      </option>
                       <option value="USUARIO_APROVADO">USUARIO_APROVADO</option>
-                      <option value="USUARIO_DESATIVADO">USUARIO_DESATIVADO</option>
+                      <option value="USUARIO_DESATIVADO">
+                        USUARIO_DESATIVADO
+                      </option>
                       <option value="LOGOUT">LOGOUT</option>
                     </select>
                   </div>
                 </div>
 
-                {/* Acessos Table */}
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+                <div className="glass-panel rounded-3xl overflow-hidden shadow-glass-md">
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
-                      <thead className="bg-slate-50 dark:bg-slate-800/80 text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
+                      <thead className="bg-slate-900/[0.03] dark:bg-white/[0.03] text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider border-b border-slate-900/[0.08] dark:border-white/[0.08]">
                         <tr>
                           <th scope="col" className="px-5 py-3.5">
                             Data / Horário (Recife)
@@ -899,7 +763,7 @@ export default function HistoricoPage() {
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                      <tbody className="divide-y divide-slate-900/[0.06] dark:divide-white/[0.06]">
                         {acessosFiltrados.length === 0 ? (
                           <tr>
                             <td
@@ -913,9 +777,9 @@ export default function HistoricoPage() {
                           acessosFiltrados.map((a) => (
                             <tr
                               key={a.id}
-                              className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                              className="hover:bg-sky-500/[0.045] transition-colors"
                             >
-                              <td className="px-5 py-3.5 whitespace-nowrap text-xs font-medium text-slate-800 dark:text-slate-200">
+                              <td className="px-5 py-3.5 whitespace-nowrap text-xs font-mono font-medium text-slate-800 dark:text-slate-200 tabular-nums">
                                 {formatarDataRecife(a.ocorrido_em)}
                               </td>
                               <td className="px-5 py-3.5">
@@ -933,11 +797,14 @@ export default function HistoricoPage() {
                                 {a.detalhes || "—"}
                               </td>
                               <td className="px-5 py-3.5 whitespace-nowrap">
-                                <span className="font-mono text-xs text-slate-600 dark:text-slate-400 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">
+                                <span className="font-mono text-xs text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded-lg bg-slate-900/[0.04] dark:bg-white/[0.06]">
                                   {a.ip_origem || "—"}
                                 </span>
                               </td>
-                              <td className="px-5 py-3.5 text-xs text-slate-500 dark:text-slate-400 max-w-xs truncate" title={a.user_agent || ""}>
+                              <td
+                                className="px-5 py-3.5 text-xs text-slate-500 dark:text-slate-400 max-w-xs truncate"
+                                title={a.user_agent || ""}
+                              >
                                 {a.user_agent || "—"}
                               </td>
                             </tr>
@@ -959,18 +826,17 @@ export default function HistoricoPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="dossie-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-black/60 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-slate-950/65 backdrop-blur-md"
           onClick={() => setSelectedConsulta(null)}
         >
           <div
-            className="w-full max-w-3xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto"
+            className="glass-panel-strong w-full max-w-3xl rounded-3xl shadow-glass-lg p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Modal Header */}
-            <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+            <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-900/[0.08] dark:border-white/[0.08]">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#1B365D] text-white flex items-center justify-center border border-[#D4AF37]/50 shadow-md">
-                  <FileText className="w-5 h-5 text-[#D4AF37]" />
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0b4a75] to-[#0891b2] text-white flex items-center justify-center shadow-ocean-glow">
+                  <FileText className="w-5 h-5" />
                 </div>
                 <div>
                   <h3
@@ -990,15 +856,14 @@ export default function HistoricoPage() {
                 type="button"
                 onClick={() => setSelectedConsulta(null)}
                 aria-label="Fechar modal"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="btn-glass p-1.5 rounded-xl"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Diagnostic Message (if error) */}
             {selectedConsulta.erro_mensagem && (
-              <div className="p-4 rounded-xl border border-rose-300 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 text-xs">
+              <div className="p-4 rounded-2xl border border-rose-500/30 bg-rose-500/10 text-rose-900 dark:text-rose-200 text-xs">
                 <div className="flex items-center gap-2 font-semibold">
                   <XCircle className="w-4 h-4 text-rose-600" />
                   <span>Mensagem de Diagnóstico / Erro</span>
@@ -1007,8 +872,7 @@ export default function HistoricoPage() {
               </div>
             )}
 
-            {/* Solicitante & Metadados de Origem */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-slate-900/[0.03] dark:bg-white/[0.04] border border-slate-900/[0.07] dark:border-white/[0.08]">
               <div>
                 <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                   Solicitante da Consulta
@@ -1019,8 +883,11 @@ export default function HistoricoPage() {
                 <p className="text-xs font-mono text-slate-600 dark:text-slate-400">
                   {selectedConsulta.usuario_email || "N/A"}
                 </p>
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#1B365D]/10 dark:bg-[#D4AF37]/20 text-[#1B365D] dark:text-[#F3E5AB] mt-1">
-                  Perfil: {selectedConsulta.usuario_perfil ? selectedConsulta.usuario_perfil.toUpperCase() : "CONSULTA"}
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-800 dark:text-sky-200 border border-sky-500/20 mt-1.5">
+                  Perfil:{" "}
+                  {selectedConsulta.usuario_perfil
+                    ? selectedConsulta.usuario_perfil.toUpperCase()
+                    : "CONSULTA"}
                 </span>
               </div>
 
@@ -1030,135 +897,154 @@ export default function HistoricoPage() {
                 </span>
                 <p className="text-xs text-slate-800 dark:text-slate-200 mt-1">
                   <span className="font-semibold">IP de Origem:</span>{" "}
-                  <code className="font-mono px-1 py-0.5 rounded bg-slate-200 dark:bg-slate-700">
+                  <code className="font-mono px-1.5 py-0.5 rounded-md bg-slate-900/[0.06] dark:bg-white/[0.08]">
                     {selectedConsulta.ip_origem || "127.0.0.1"}
                   </code>
                 </p>
                 <p className="text-xs text-slate-800 dark:text-slate-200 mt-1">
                   <span className="font-semibold">Duração:</span>{" "}
-                  <code className="font-mono font-semibold text-[#B59410]">
-                    {selectedConsulta.duracao_segundos !== null ? `${selectedConsulta.duracao_segundos}s` : "N/D"}
+                  <code className="font-mono font-semibold text-sky-700 dark:text-cyan-300">
+                    {selectedConsulta.duracao_segundos !== null
+                      ? `${selectedConsulta.duracao_segundos}s`
+                      : "N/D"}
                   </code>
                 </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 truncate" title={selectedConsulta.user_agent || ""}>
-                  <span className="font-semibold">Navegador:</span> {selectedConsulta.user_agent || "N/D"}
+                <p
+                  className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 truncate"
+                  title={selectedConsulta.user_agent || ""}
+                >
+                  <span className="font-semibold">Navegador:</span>{" "}
+                  {selectedConsulta.user_agent || "N/D"}
                 </p>
               </div>
             </div>
 
-            {/* Parâmetros do PNCP */}
             <div className="space-y-3">
               <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
                 Parâmetros e Critérios de Busca
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                  <span className="text-slate-500 dark:text-slate-400 block font-medium">Objeto Consultado:</span>
+                <div className="p-3.5 rounded-xl border border-slate-900/[0.07] dark:border-white/[0.08] bg-white/70 dark:bg-white/[0.03]">
+                  <span className="text-slate-500 dark:text-slate-400 block font-medium">
+                    Objeto Consultado:
+                  </span>
                   <p className="font-semibold text-slate-900 dark:text-white mt-0.5">
                     {selectedConsulta.descricao_objeto}
                   </p>
                 </div>
 
-                <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                  <span className="text-slate-500 dark:text-slate-400 block font-medium">Termos de Busca:</span>
+                <div className="p-3.5 rounded-xl border border-slate-900/[0.07] dark:border-white/[0.08] bg-white/70 dark:bg-white/[0.03]">
+                  <span className="text-slate-500 dark:text-slate-400 block font-medium">
+                    Termos de Busca:
+                  </span>
                   <p className="font-mono font-semibold text-slate-900 dark:text-white mt-0.5">
                     {selectedConsulta.termos_busca || "Nenhum termo restritivo"}
                   </p>
                 </div>
 
-                <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                  <span className="text-slate-500 dark:text-slate-400 block font-medium">Escopo de Órgãos & UF:</span>
+                <div className="p-3.5 rounded-xl border border-slate-900/[0.07] dark:border-white/[0.08] bg-white/70 dark:bg-white/[0.03]">
+                  <span className="text-slate-500 dark:text-slate-400 block font-medium">
+                    Escopo de Órgãos & UF:
+                  </span>
                   <p className="font-semibold text-slate-900 dark:text-white mt-0.5">
-                    {selectedConsulta.escopo_orgaos || "Todos"} • Região/UF: {selectedConsulta.regiao_ou_uf || "Nacional"}
+                    {selectedConsulta.escopo_orgaos || "Todos"} • Região/UF:{" "}
+                    {selectedConsulta.regiao_ou_uf || "Nacional"}
                   </p>
                   {selectedConsulta.apenas_municipios_bilionarios && (
-                    <span className="inline-block mt-1 text-[10px] font-bold text-[#B59410]">
+                    <span className="inline-block mt-1 text-[10px] font-bold text-sky-700 dark:text-cyan-300">
                       Apenas 177 Municípios (≥ R$ 1 Bi)
                     </span>
                   )}
                 </div>
 
-                <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                  <span className="text-slate-500 dark:text-slate-400 block font-medium">Período e Classificação:</span>
+                <div className="p-3.5 rounded-xl border border-slate-900/[0.07] dark:border-white/[0.08] bg-white/70 dark:bg-white/[0.03]">
+                  <span className="text-slate-500 dark:text-slate-400 block font-medium">
+                    Período e Classificação:
+                  </span>
                   <p className="font-semibold text-slate-900 dark:text-white mt-0.5">
-                    Período: {selectedConsulta.periodo_pesquisa || "1 ano"} • Critério: {selectedConsulta.criterio_classificacao || "Menor Preço"}
+                    Período: {selectedConsulta.periodo_pesquisa || "1 ano"} • Critério:{" "}
+                    {selectedConsulta.criterio_classificacao || "Menor Preço"}
                   </p>
                 </div>
 
-                <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                  <span className="text-slate-500 dark:text-slate-400 block font-medium">Status da Ata & Tipo de Data:</span>
+                <div className="p-3.5 rounded-xl border border-slate-900/[0.07] dark:border-white/[0.08] bg-white/70 dark:bg-white/[0.03]">
+                  <span className="text-slate-500 dark:text-slate-400 block font-medium">
+                    Status da Ata & Tipo de Data:
+                  </span>
                   <p className="font-semibold text-slate-900 dark:text-white mt-0.5">
-                    Status: {selectedConsulta.status_ata || "Vigentes"} • Data: {selectedConsulta.tipo_data || "dataPublicacaoPncp"}
+                    Status: {selectedConsulta.status_ata || "Vigentes"} • Data:{" "}
+                    {selectedConsulta.tipo_data || "dataPublicacaoPncp"}
                   </p>
                 </div>
 
-                <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                  <span className="text-slate-500 dark:text-slate-400 block font-medium">Normalização & Unidade:</span>
+                <div className="p-3.5 rounded-xl border border-slate-900/[0.07] dark:border-white/[0.08] bg-white/70 dark:bg-white/[0.03]">
+                  <span className="text-slate-500 dark:text-slate-400 block font-medium">
+                    Normalização & Unidade:
+                  </span>
                   <p className="font-semibold text-slate-900 dark:text-white mt-0.5">
-                    Modo: {selectedConsulta.modo_normalizacao || "Padrão"} • Unidade: {selectedConsulta.unidade_referencia || "Automática"}
+                    Modo: {selectedConsulta.modo_normalizacao || "Padrão"} • Unidade:{" "}
+                    {selectedConsulta.unidade_referencia || "Automática"}
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Estatísticas de Auditoria e Saneamento */}
             <div className="space-y-3">
               <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
                 Estatísticas de Processamento & Saneamento
               </h4>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+                <div className="p-3 rounded-2xl bg-slate-900/[0.03] dark:bg-white/[0.04] border border-slate-900/[0.07] dark:border-white/[0.08]">
                   <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">
                     Atas Varridas
                   </span>
-                  <p className="text-lg font-bold font-heading text-slate-900 dark:text-white mt-0.5">
+                  <p className="text-lg font-bold font-heading text-slate-900 dark:text-white mt-0.5 tabular-nums">
                     {selectedConsulta.total_atas_varridas}
                   </p>
                 </div>
 
-                <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900">
-                  <span className="text-[10px] uppercase font-bold text-blue-600 dark:text-blue-400">
+                <div className="p-3 rounded-2xl bg-sky-500/10 border border-sky-500/20">
+                  <span className="text-[10px] uppercase font-bold text-sky-700 dark:text-sky-300">
                     Itens Encontrados
                   </span>
-                  <p className="text-lg font-bold font-heading text-blue-700 dark:text-blue-300 mt-0.5">
+                  <p className="text-lg font-bold font-heading text-sky-800 dark:text-sky-200 mt-0.5 tabular-nums">
                     {selectedConsulta.total_encontrados}
                   </p>
                 </div>
 
-                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900">
-                  <span className="text-[10px] uppercase font-bold text-emerald-600 dark:text-emerald-400">
+                <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
+                  <span className="text-[10px] uppercase font-bold text-emerald-700 dark:text-emerald-300">
                     Itens Válidos
                   </span>
-                  <p className="text-lg font-bold font-heading text-emerald-700 dark:text-emerald-300 mt-0.5">
+                  <p className="text-lg font-bold font-heading text-emerald-800 dark:text-emerald-200 mt-0.5 tabular-nums">
                     {selectedConsulta.total_selecionados}
                   </p>
                 </div>
 
-                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900">
-                  <span className="text-[10px] uppercase font-bold text-amber-600 dark:text-amber-400">
+                <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20">
+                  <span className="text-[10px] uppercase font-bold text-amber-700 dark:text-amber-300">
                     Descartados (IQR/R1-R7)
                   </span>
-                  <p className="text-lg font-bold font-heading text-amber-700 dark:text-amber-300 mt-0.5">
+                  <p className="text-lg font-bold font-heading text-amber-800 dark:text-amber-200 mt-0.5 tabular-nums">
                     {selectedConsulta.total_descartados}
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Média Calculada */}
-            <div className="p-4 rounded-xl bg-gradient-to-r from-[#1B365D] to-[#0F2442] text-white flex flex-col sm:flex-row items-center justify-between gap-4 shadow-lg border border-[#D4AF37]/40">
+            <div className="glass-hero p-5 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
               <div>
-                <span className="text-xs uppercase tracking-wider text-[#F3E5AB] font-semibold">
+                <span className="text-xs uppercase tracking-wider text-sky-200 font-semibold">
                   Média Estimada Homologada (Todos os Válidos)
                 </span>
-                <p className="text-2xl font-bold font-heading mt-0.5 text-[#D4AF37]">
+                <p className="text-2xl font-extrabold font-mono mt-0.5 text-cyan-200 tabular-nums">
                   {formatarMoeda(selectedConsulta.media_estimada)}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedConsulta(null)}
-                className="px-4 py-2 rounded-lg text-xs font-semibold bg-white text-slate-900 hover:bg-slate-100 transition-colors shadow-sm"
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-white text-slate-900 hover:bg-sky-50 transition-colors shadow-sm"
               >
                 Fechar Dossiê
               </button>

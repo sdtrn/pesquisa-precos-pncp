@@ -43,17 +43,14 @@ export function HelpTooltip({
     const vw = window.innerWidth;
     const vh = window.innerHeight;
 
-    // Wide horizontal layout when there are multiple options
     const optCount = options?.length || 0;
     const desiredWidth =
       optCount >= 3 ? 760 : optCount === 2 ? 560 : 440;
     const cardWidth = Math.min(vw - 24, desiredWidth);
 
-    // Center relative to the icon, clamped inside viewport margins [12px .. vw - cardWidth - 12px]
     let left = rect.left + rect.width / 2 - cardWidth / 2;
     left = Math.max(12, Math.min(left, vw - cardWidth - 12));
 
-    // Check vertical space below vs above
     const spaceBelow = vh - rect.bottom;
     const estimatedHeight = optCount > 0 ? 190 : 110;
     const openUpward = spaceBelow < estimatedHeight && rect.top > spaceBelow;
@@ -114,7 +111,7 @@ export function HelpTooltip({
         onFocus={handleOpen}
         onBlur={() => setOpen(false)}
         aria-label={`Ajuda sobre: ${title}`}
-        className="inline-flex items-center justify-center w-4 h-4 rounded-full text-[#1B365D] dark:text-[#D4AF37] bg-[#1B365D]/10 dark:bg-[#B59410]/20 hover:bg-[#1B365D] hover:text-white dark:hover:bg-[#D4AF37] dark:hover:text-slate-950 transition-colors cursor-help shrink-0"
+        className="inline-flex items-center justify-center w-4 h-4 rounded-full text-sky-700 dark:text-sky-300 bg-sky-500/15 hover:bg-sky-600 hover:text-white dark:hover:bg-sky-400 dark:hover:text-slate-950 transition-colors cursor-help shrink-0"
       >
         <HelpCircle className="w-3.5 h-3.5" />
       </button>
@@ -135,14 +132,14 @@ export function HelpTooltip({
             onMouseEnter={() => setOpen(true)}
             onMouseLeave={() => setOpen(false)}
             onClick={(e) => e.stopPropagation()}
-            className="p-4 rounded-2xl bg-slate-900/98 dark:bg-slate-950/98 text-white shadow-2xl border border-[#B59410]/50 text-left font-normal normal-case tracking-normal leading-relaxed backdrop-blur-md"
+            className="p-4 rounded-2xl bg-[#071a2f]/95 text-white shadow-glass-lg border border-sky-400/25 text-left font-normal normal-case tracking-normal leading-relaxed backdrop-blur-xl"
           >
-            <div className="font-heading text-xs sm:text-sm font-bold text-[#F3E5AB] mb-1.5 border-b border-slate-800 pb-1.5 flex items-center justify-between gap-2">
+            <div className="font-heading text-xs sm:text-sm font-bold text-sky-200 mb-1.5 border-b border-white/10 pb-1.5 flex items-center justify-between gap-2">
               <span>{title}</span>
             </div>
 
             {summary && (
-              <p className="text-xs text-slate-200 mb-3 leading-relaxed">
+              <p className="text-xs text-slate-200/90 mb-3 leading-relaxed">
                 {summary}
               </p>
             )}
@@ -152,12 +149,12 @@ export function HelpTooltip({
                 {options.map((opt) => (
                   <div
                     key={opt.label}
-                    className="bg-slate-800/90 rounded-xl p-3 border border-slate-700/80 flex flex-col justify-start"
+                    className="bg-white/[0.06] rounded-xl p-3 border border-white/10 flex flex-col justify-start"
                   >
-                    <span className="font-bold text-[#D4AF37] block mb-1 leading-snug">
+                    <span className="font-bold text-sky-300 block mb-1 leading-snug">
                       • {opt.label}
                     </span>
-                    <span className="text-slate-200 text-[11px] block leading-relaxed">
+                    <span className="text-slate-200/90 text-[11px] block leading-relaxed">
                       {opt.description}
                     </span>
                   </div>

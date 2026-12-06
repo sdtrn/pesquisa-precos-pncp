@@ -85,7 +85,6 @@ export function Top20SelectionModal({
     });
   };
 
-  // Compute outlier flags across all candidates
   const outlierKeys = useMemo(() => {
     return identificarOutliersIqr(candidatosTop20, criterioClassificacao);
   }, [candidatosTop20, criterioClassificacao]);
@@ -181,29 +180,29 @@ export function Top20SelectionModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-sm">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-w-7xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/65 backdrop-blur-md">
+      <div className="glass-panel-strong rounded-3xl shadow-glass-lg max-w-7xl w-full max-h-[92vh] flex flex-col overflow-hidden">
         {/* Modal Header */}
-        <div className="px-5 py-4 bg-gradient-to-r from-[#112240] via-[#1B365D] to-[#112240] text-white flex items-center justify-between gap-4">
+        <div className="px-5 py-4 bg-gradient-to-r from-[#071a2f] via-[#0b4a75] to-[#0891b2] text-white flex items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-heading text-base sm:text-lg font-bold">
                 {criterioClassificacao === "maior_desconto"
                   ? "Seleção Auditável de Todas as Taxas de Desconto Encontradas (Regra R6)"
                   : "Seleção Auditável de Todos os Preços Unitários Encontrados (Regra R6)"}
               </h2>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#B59410] text-white">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-cyan-400/20 text-cyan-100 border border-cyan-300/30">
                 Classificação por Item Homologado
               </span>
             </div>
-            <p className="text-xs text-slate-200 mt-0.5">
+            <p className="text-xs text-sky-100/85 mt-0.5">
               Selecione as Atas de Registro de Preços que comporão a cesta final da Pesquisa de Preços e o cálculo da Média e Mediana.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
+            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors"
             title="Fechar janela de seleção"
           >
             <X className="w-5 h-5" />
@@ -211,8 +210,7 @@ export function Top20SelectionModal({
         </div>
 
         {/* Controls & Filters Toolbar */}
-        <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 space-y-3">
-          {/* Top Row: Class B Toggle + Action Buttons */}
+        <div className="p-4 bg-slate-900/[0.02] dark:bg-white/[0.02] border-b border-slate-900/[0.08] dark:border-white/[0.08] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-1.5">
               <label className="inline-flex items-center gap-2.5 text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer">
@@ -220,12 +218,12 @@ export function Top20SelectionModal({
                   type="checkbox"
                   checked={incluirClasseB}
                   onChange={(e) => onChangeIncluirClasseB(e.target.checked)}
-                  className="w-4 h-4 rounded border-slate-300 text-[#1B365D] focus:ring-[#1B365D]"
+                  className="w-4 h-4 rounded border-slate-300 accent-sky-600"
                 />
                 <span>
                   Incluir itens de revisão manual (<strong>Aderência B</strong>) nos candidatos
                   {totalClasseBDisponiveis > 0 && (
-                    <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 font-mono text-[11px]">
+                    <span className="ml-1.5 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/25 font-mono text-[11px]">
                       +{totalClasseBDisponiveis} disponível(is)
                     </span>
                   )}
@@ -257,7 +255,7 @@ export function Top20SelectionModal({
               <button
                 type="button"
                 onClick={handleSelectAllVisible}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1B365D] text-white hover:bg-[#142949] transition-colors"
+                className="btn-ocean-primary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold"
               >
                 <CheckSquare className="w-3.5 h-3.5" />
                 <span>Marcar todas ({candidatosFiltrados.length})</span>
@@ -266,7 +264,7 @@ export function Top20SelectionModal({
               <button
                 type="button"
                 onClick={handleDeselectAll}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 transition-colors"
+                className="btn-glass inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold"
               >
                 <Square className="w-3.5 h-3.5" />
                 <span>Desmarcar todas</span>
@@ -275,7 +273,7 @@ export function Top20SelectionModal({
               <button
                 type="button"
                 onClick={handleSanitizeOutliers}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-900 dark:text-amber-300 border border-amber-500/30 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-900 dark:text-amber-300 border border-amber-500/30 transition-colors"
                 title="Desmarca automaticamente preços identificados como discrepantes (outliers) pelo critério de Intervalo Interquartil (IQR) ou desvio da mediana (IN SEGES 65/2021)"
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
@@ -284,7 +282,6 @@ export function Top20SelectionModal({
             </div>
           </div>
 
-          {/* Second Row: Live Filter Inputs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-1">
             <div className="sm:col-span-2 relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -293,14 +290,14 @@ export function Top20SelectionModal({
                 value={buscaTexto}
                 onChange={(e) => setBuscaTexto(e.target.value)}
                 placeholder="Filtrar por descrição, órgão, fornecedor ou ARP..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white"
+                className="input-glass w-full pl-8 pr-3 py-1.5 rounded-xl text-xs"
               />
             </div>
 
             <select
               value={filtroUf}
               onChange={(e) => setFiltroUf(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono text-slate-900 dark:text-white"
+              className="input-glass px-2.5 py-1.5 rounded-xl text-xs font-mono"
             >
               <option value="TODAS">
                 Todas as UFs ({ufsDisponiveis.length})
@@ -315,7 +312,7 @@ export function Top20SelectionModal({
             <select
               value={filtroEsfera}
               onChange={(e) => setFiltroEsfera(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white"
+              className="input-glass px-2.5 py-1.5 rounded-xl text-xs"
             >
               <option value="TODAS">Todas as Esferas</option>
               <option value="Federal">Federal</option>
@@ -331,7 +328,7 @@ export function Top20SelectionModal({
                 value={precoMin}
                 onChange={(e) => setPrecoMin(e.target.value)}
                 placeholder={criterioClassificacao === "maior_desconto" ? "% Mín" : "R$ Mín"}
-                className="w-1/2 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono text-slate-900 dark:text-white"
+                className="input-glass w-1/2 px-2 py-1.5 rounded-xl text-xs font-mono"
               />
               <input
                 type="number"
@@ -339,7 +336,7 @@ export function Top20SelectionModal({
                 value={precoMax}
                 onChange={(e) => setPrecoMax(e.target.value)}
                 placeholder={criterioClassificacao === "maior_desconto" ? "% Máx" : "R$ Máx"}
-                className="w-1/2 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono text-slate-900 dark:text-white"
+                className="input-glass w-1/2 px-2 py-1.5 rounded-xl text-xs font-mono"
               />
             </div>
           </div>
@@ -348,14 +345,14 @@ export function Top20SelectionModal({
         {/* Table Body */}
         <div className="overflow-y-auto flex-1 p-4">
           {candidatosFiltrados.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-500">
+            <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
               Nenhum item encontrado com os filtros aplicados.
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+            <div className="overflow-x-auto rounded-2xl border border-slate-900/[0.08] dark:border-white/[0.08] bg-white/75 dark:bg-slate-950/40">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 uppercase text-[11px]">
+                  <tr className="bg-slate-100/95 dark:bg-slate-900/95 text-slate-600 dark:text-slate-300 uppercase text-[11px] border-b border-slate-900/[0.08] dark:border-white/[0.08]">
                     <th className="py-2.5 px-2 text-center w-8" title="Expandir/Recolher Detalhes"></th>
                     <th className="py-2.5 px-3 text-center">Sel.</th>
                     <th className="py-2.5 px-2 text-center">#</th>
@@ -374,7 +371,7 @@ export function Top20SelectionModal({
                     <th className="py-2.5 px-2 text-center">PNCP</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                <tbody className="divide-y divide-slate-900/[0.06] dark:divide-white/[0.06]">
                   {candidatosFiltrados.map((item, idx) => {
                     const key = chaveItemUnica(item);
                     const isChecked = selectedKeys.has(key);
@@ -387,8 +384,8 @@ export function Top20SelectionModal({
                           onClick={() => handleToggleItem(key)}
                           className={`cursor-pointer transition-colors ${
                             isChecked
-                              ? "bg-[#1B365D]/[0.05] dark:bg-[#B59410]/[0.08] hover:bg-[#1B365D]/[0.09]"
-                              : "hover:bg-slate-50 dark:hover:bg-slate-800/50 opacity-75"
+                              ? "bg-sky-500/[0.08] dark:bg-sky-500/[0.12] hover:bg-sky-500/[0.12]"
+                              : "hover:bg-sky-500/[0.04] opacity-75"
                           }`}
                         >
                           <td
@@ -398,7 +395,7 @@ export function Top20SelectionModal({
                             <button
                               type="button"
                               onClick={() => toggleExpandItem(key)}
-                              className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 transition-colors"
+                              className="p-1 rounded-lg hover:bg-sky-500/15 text-slate-500 transition-colors"
                               title={
                                 isExpanded
                                   ? "Recolher detalhes deste item"
@@ -406,7 +403,7 @@ export function Top20SelectionModal({
                               }
                             >
                               {isExpanded ? (
-                                <ChevronUp className="w-4 h-4 text-[#1B365D] dark:text-[#D4AF37]" />
+                                <ChevronUp className="w-4 h-4 text-sky-700 dark:text-sky-300" />
                               ) : (
                                 <ChevronDown className="w-4 h-4" />
                               )}
@@ -420,18 +417,18 @@ export function Top20SelectionModal({
                               type="checkbox"
                               checked={isChecked}
                               onChange={() => handleToggleItem(key)}
-                              className="w-4 h-4 rounded border-slate-300 text-[#1B365D] focus:ring-[#1B365D]"
+                              className="w-4 h-4 rounded border-slate-300 accent-sky-600"
                             />
                           </td>
-                          <td className="py-2.5 px-2 text-center font-mono text-slate-400">
+                          <td className="py-2.5 px-2 text-center font-mono text-slate-400 tabular-nums">
                             {idx + 1}
                           </td>
                           <td className="py-2.5 px-2 text-center">
                             <span
-                              className={`inline-block px-2 py-0.5 rounded font-mono font-bold text-[11px] ${
+                              className={`inline-block px-2 py-0.5 rounded-md font-mono font-bold text-[11px] border ${
                                 item.aderencia === "A"
-                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
-                                  : "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300"
+                                  ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/25"
+                                  : "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25"
                               }`}
                               title={item.detalhe_aderencia}
                             >
@@ -447,7 +444,7 @@ export function Top20SelectionModal({
                                       ? `Cálculo normalizado (Lei 14.133/2021):\n${item.formula_normalizacao}\nOriginal: ${item.valor_original !== undefined ? formatBRL(item.valor_original) : "não informado"}`
                                       : `Preço normalizado. Original: ${item.valor_original !== undefined ? formatBRL(item.valor_original) : "não informado"}`
                                   }
-                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-200 dark:border-blue-800 cursor-help"
+                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-sky-500/15 text-sky-800 dark:text-sky-200 border border-sky-500/25 cursor-help"
                                 >
                                   <Calculator className="w-3 h-3 shrink-0" />
                                   <span className="hidden sm:inline">Norm.</span>
@@ -474,7 +471,7 @@ export function Top20SelectionModal({
                             {item.normalizado && item.unidade_referencia ? (
                               <span
                                 title={`Unidade de referência: ${item.unidade_referencia}${item.unidade_original ? ` (Original na ARP: ${item.unidade_original})` : ""}`}
-                                className="text-blue-700 dark:text-blue-300 font-semibold cursor-help"
+                                className="text-sky-700 dark:text-sky-300 font-semibold cursor-help"
                               >
                                 {item.unidade_referencia.replace("R$/", "")}
                               </span>
@@ -493,7 +490,7 @@ export function Top20SelectionModal({
                           </td>
                           <td className="py-2.5 px-2 text-center whitespace-nowrap">
                             <span
-                              className="inline-block px-1.5 py-0.5 rounded font-mono font-semibold text-[11px] bg-slate-100 dark:bg-slate-800 text-[#1B365D] dark:text-[#D4AF37] border border-slate-200 dark:border-slate-700"
+                              className="inline-block px-2 py-0.5 rounded-md font-mono font-semibold text-[11px] bg-sky-500/10 text-sky-800 dark:text-sky-200 border border-sky-500/20"
                               title={`Item/Lote da ARP: ${item.numero_item_lote}`}
                             >
                               {item.numero_item_lote.toLowerCase().includes("item")
@@ -503,12 +500,12 @@ export function Top20SelectionModal({
                           </td>
                           <td className="py-2.5 px-2 text-center whitespace-nowrap">
                             <span
-                              className={`inline-block px-2 py-0.5 rounded font-mono font-bold text-[11px] ${
+                              className={`inline-block px-2 py-0.5 rounded-md font-mono font-bold text-[11px] border ${
                                 item.possibilidade_adesao === "Sim"
-                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
+                                  ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/25"
                                   : item.possibilidade_adesao === "Não"
-                                  ? "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-700"
-                                  : "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700"
+                                  ? "bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20"
+                                  : "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25"
                               }`}
                               title={`Possibilidade de Adesão (carona PNCP): ${item.possibilidade_adesao || "Não informado"}`}
                             >
@@ -529,7 +526,7 @@ export function Top20SelectionModal({
                             <div className="font-medium text-slate-800 dark:text-slate-200 line-clamp-1">
                               {item.orgao_gerenciador_uf}
                             </div>
-                            <div className="text-[10px] text-slate-500">
+                            <div className="text-[10px] text-slate-500 dark:text-slate-400">
                               {item.esfera} • {item.municipio_nome}
                             </div>
                           </td>
@@ -540,7 +537,7 @@ export function Top20SelectionModal({
                             <div className="font-semibold text-slate-800 dark:text-slate-200">
                               {item.numero_arp_licitacao}
                             </div>
-                            <div className="text-[10px] text-slate-500">
+                            <div className="text-[10px] text-slate-500 dark:text-slate-400">
                               Item {item.numero_item_lote} • Vig: {item.data_fim_vigencia || "—"}
                             </div>
                           </td>
@@ -553,7 +550,7 @@ export function Top20SelectionModal({
                                 href={item.link_ata_pncp}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex p-1.5 rounded-lg text-[#1B365D] dark:text-[#D4AF37] hover:bg-slate-200 dark:hover:bg-slate-800"
+                                className="inline-flex p-1.5 rounded-lg text-sky-700 dark:text-sky-300 hover:bg-sky-500/15 transition-colors"
                                 title="Abrir ARP no Portal PNCP"
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
@@ -564,13 +561,12 @@ export function Top20SelectionModal({
 
                         {/* Sublinha Expandida com Cartão Completo de Detalhes */}
                         {isExpanded && (
-                          <tr className="bg-slate-50/95 dark:bg-slate-900/95 border-b-2 border-slate-300 dark:border-slate-700">
+                          <tr className="bg-sky-500/[0.04] dark:bg-white/[0.02] border-b border-sky-500/20">
                             <td colSpan={14} className="p-4 sm:p-5">
-                              <div className="bg-white dark:bg-slate-800/90 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm p-4 sm:p-5 space-y-4">
-                                {/* Header do Cartão */}
-                                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-700">
-                                  <div className="flex items-center gap-2">
-                                    <span className="p-1.5 rounded-lg bg-[#1B365D]/10 dark:bg-[#B59410]/20 text-[#1B365D] dark:text-[#D4AF37]">
+                              <div className="glass-panel rounded-2xl p-4 sm:p-5 space-y-4">
+                                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-900/[0.08] dark:border-white/[0.08]">
+                                  <div className="flex items-center gap-2.5">
+                                    <span className="p-2 rounded-xl bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/20">
                                       <FileText className="w-4 h-4" />
                                     </span>
                                     <div>
@@ -578,30 +574,36 @@ export function Top20SelectionModal({
                                         Detalhamento Completo do Item #{idx + 1}
                                       </h4>
                                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                                        ARP: {item.numero_arp_licitacao} • {item.numero_item_lote.toLowerCase().includes("item") ? item.numero_item_lote : `Item ${item.numero_item_lote}`}
+                                        ARP: {item.numero_arp_licitacao} •{" "}
+                                        {item.numero_item_lote.toLowerCase().includes("item")
+                                          ? item.numero_item_lote
+                                          : `Item ${item.numero_item_lote}`}
                                       </p>
                                     </div>
                                   </div>
 
                                   <div className="flex flex-wrap items-center gap-2">
                                     <span
-                                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${
+                                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border ${
                                         item.possibilidade_adesao === "Sim"
-                                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
+                                          ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/25"
                                           : item.possibilidade_adesao === "Não"
-                                          ? "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-600"
-                                          : "bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300 dark:border-amber-700"
+                                          ? "bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20"
+                                          : "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25"
                                       }`}
                                     >
                                       <ShieldCheck className="w-3.5 h-3.5" />
-                                      <span>Possibilidade de Adesão (Carona): <strong>{item.possibilidade_adesao || "Não informado"}</strong></span>
+                                      <span>
+                                        Possibilidade de Adesão (Carona):{" "}
+                                        <strong>{item.possibilidade_adesao || "Não informado"}</strong>
+                                      </span>
                                     </span>
 
                                     <span
-                                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${
+                                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border ${
                                         item.aderencia === "A"
-                                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300"
-                                          : "bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300"
+                                          ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/25"
+                                          : "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25"
                                       }`}
                                     >
                                       <span>Classe {item.aderencia}</span>
@@ -609,10 +611,9 @@ export function Top20SelectionModal({
                                   </div>
                                 </div>
 
-                                {/* Grid de Informações Estruturadas */}
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
-                                  {/* Bloco 1: Descrição e Especificação */}
-                                  <div className="space-y-1.5 md:col-span-2 lg:col-span-3 bg-slate-50 dark:bg-slate-900/60 p-3 rounded-lg border border-slate-200/80 dark:border-slate-700/80">
+                                  {/* Bloco 1 */}
+                                  <div className="space-y-1.5 md:col-span-2 lg:col-span-3 bg-white/70 dark:bg-white/[0.04] p-3.5 rounded-xl border border-slate-900/[0.07] dark:border-white/[0.08]">
                                     <span className="font-semibold text-slate-700 dark:text-slate-300 block text-[11px] uppercase tracking-wide">
                                       Descrição Completa do Objeto
                                     </span>
@@ -620,7 +621,7 @@ export function Top20SelectionModal({
                                       {item.descricao_objeto}
                                     </p>
                                     {item.especificacao_complementar && (
-                                      <div className="pt-2 border-t border-slate-200 dark:border-slate-700 mt-2">
+                                      <div className="pt-2 border-t border-slate-900/[0.06] dark:border-white/[0.08] mt-2">
                                         <span className="font-semibold text-slate-600 dark:text-slate-400 block text-[10px] uppercase">
                                           Especificação Complementar (PNCP)
                                         </span>
@@ -636,10 +637,10 @@ export function Top20SelectionModal({
                                     )}
                                   </div>
 
-                                  {/* Bloco 2: Órgão Gerenciador */}
-                                  <div className="space-y-1 bg-slate-50 dark:bg-slate-900/60 p-3 rounded-lg border border-slate-200/80 dark:border-slate-700/80">
+                                  {/* Bloco 2 */}
+                                  <div className="space-y-1 bg-white/70 dark:bg-white/[0.04] p-3.5 rounded-xl border border-slate-900/[0.07] dark:border-white/[0.08]">
                                     <div className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300 text-[11px] uppercase tracking-wide">
-                                      <Building2 className="w-3.5 h-3.5 text-[#1B365D] dark:text-[#D4AF37]" />
+                                      <Building2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                                       <span>Órgão Gerenciador</span>
                                     </div>
                                     <p className="font-bold text-slate-900 dark:text-white">
@@ -661,10 +662,10 @@ export function Top20SelectionModal({
                                     )}
                                   </div>
 
-                                  {/* Bloco 3: Fornecedor e Contratação */}
-                                  <div className="space-y-1 bg-slate-50 dark:bg-slate-900/60 p-3 rounded-lg border border-slate-200/80 dark:border-slate-700/80">
+                                  {/* Bloco 3 */}
+                                  <div className="space-y-1 bg-white/70 dark:bg-white/[0.04] p-3.5 rounded-xl border border-slate-900/[0.07] dark:border-white/[0.08]">
                                     <div className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300 text-[11px] uppercase tracking-wide">
-                                      <Tag className="w-3.5 h-3.5 text-[#1B365D] dark:text-[#D4AF37]" />
+                                      <Tag className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                                       <span>Fornecedor Homologado</span>
                                     </div>
                                     <p className="font-bold text-slate-900 dark:text-white">
@@ -675,7 +676,7 @@ export function Top20SelectionModal({
                                         Doc: {formatarDocumentoIdentificacao(item.fornecedor_cnpj).numeroFormatado}
                                       </p>
                                     )}
-                                    <div className="pt-2 border-t border-slate-200 dark:border-slate-700 mt-1">
+                                    <div className="pt-2 border-t border-slate-900/[0.06] dark:border-white/[0.08] mt-1">
                                       <p className="text-slate-600 dark:text-slate-400">
                                         Número Item/Lote: <strong>{item.numero_item_lote}</strong>
                                       </p>
@@ -685,10 +686,10 @@ export function Top20SelectionModal({
                                     </div>
                                   </div>
 
-                                  {/* Bloco 4: Vigência e Datas */}
-                                  <div className="space-y-1 bg-slate-50 dark:bg-slate-900/60 p-3 rounded-lg border border-slate-200/80 dark:border-slate-700/80">
+                                  {/* Bloco 4 */}
+                                  <div className="space-y-1 bg-white/70 dark:bg-white/[0.04] p-3.5 rounded-xl border border-slate-900/[0.07] dark:border-white/[0.08]">
                                     <div className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300 text-[11px] uppercase tracking-wide">
-                                      <Calendar className="w-3.5 h-3.5 text-[#1B365D] dark:text-[#D4AF37]" />
+                                      <Calendar className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                                       <span>Vigência e Situação</span>
                                     </div>
                                     <p className="text-slate-700 dark:text-slate-300">
@@ -708,10 +709,10 @@ export function Top20SelectionModal({
                                     </p>
                                   </div>
 
-                                  {/* Bloco 5: Quantitativos e Unidades */}
-                                  <div className="space-y-1 bg-slate-50 dark:bg-slate-900/60 p-3 rounded-lg border border-slate-200/80 dark:border-slate-700/80">
+                                  {/* Bloco 5 */}
+                                  <div className="space-y-1 bg-white/70 dark:bg-white/[0.04] p-3.5 rounded-xl border border-slate-900/[0.07] dark:border-white/[0.08]">
                                     <div className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300 text-[11px] uppercase tracking-wide">
-                                      <DollarSign className="w-3.5 h-3.5 text-[#1B365D] dark:text-[#D4AF37]" />
+                                      <DollarSign className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                                       <span>Quantitativos e Precificação</span>
                                     </div>
                                     <p className="text-slate-700 dark:text-slate-300">
@@ -721,7 +722,7 @@ export function Top20SelectionModal({
                                       Unidade Fornecimento: <strong>{item.unidade_fornecimento}</strong>
                                     </p>
                                     {item.unidade_referencia && (
-                                      <p className="text-blue-700 dark:text-blue-300 font-semibold">
+                                      <p className="text-sky-700 dark:text-sky-300 font-semibold">
                                         Unidade Referência: {item.unidade_referencia}
                                       </p>
                                     )}
@@ -736,18 +737,18 @@ export function Top20SelectionModal({
                                     </p>
                                   </div>
 
-                                  {/* Bloco 6: Memória de Cálculo (Lei 14.133/2021) */}
-                                  <div className="space-y-1.5 md:col-span-2 lg:col-span-2 bg-blue-50/50 dark:bg-blue-950/30 p-3 rounded-lg border border-blue-200/80 dark:border-blue-900/60">
-                                    <div className="flex items-center gap-1.5 font-semibold text-blue-900 dark:text-blue-300 text-[11px] uppercase tracking-wide">
+                                  {/* Bloco 6 */}
+                                  <div className="space-y-1.5 md:col-span-2 lg:col-span-2 bg-sky-500/[0.06] dark:bg-sky-500/[0.08] p-3.5 rounded-xl border border-sky-500/20">
+                                    <div className="flex items-center gap-1.5 font-semibold text-sky-900 dark:text-sky-200 text-[11px] uppercase tracking-wide">
                                       <Calculator className="w-3.5 h-3.5" />
                                       <span>Memória de Cálculo e Normalização (Lei nº 14.133/2021)</span>
                                     </div>
                                     {item.normalizado && item.formula_normalizacao ? (
                                       <div className="space-y-1">
-                                        <p className="font-mono text-xs text-blue-950 dark:text-blue-200 bg-white dark:bg-slate-900 p-2 rounded border border-blue-200 dark:border-blue-800">
+                                        <p className="font-mono text-xs text-sky-950 dark:text-sky-100 bg-white/80 dark:bg-slate-950/60 p-2 rounded-lg border border-sky-500/20">
                                           {item.formula_normalizacao}
                                         </p>
-                                        <p className="text-[11px] text-blue-800 dark:text-blue-300">
+                                        <p className="text-[11px] text-sky-800 dark:text-sky-300">
                                           Preço padronizado para comparação isonômica com base no quantitativo e período da contratação pública.
                                         </p>
                                       </div>
@@ -758,15 +759,15 @@ export function Top20SelectionModal({
                                     )}
                                   </div>
 
-                                  {/* Bloco 7: Links e Evidências */}
-                                  <div className="space-y-2 md:col-span-2 lg:col-span-3 pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                                  {/* Bloco 7 */}
+                                  <div className="space-y-2 md:col-span-2 lg:col-span-3 pt-2 border-t border-slate-900/[0.07] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
                                     <div className="flex flex-wrap items-center gap-2">
                                       {item.link_ata_pncp && (
                                         <a
                                           href={item.link_ata_pncp}
                                           target="_blank"
                                           rel="noopener noreferrer"
-                                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1B365D] text-white hover:bg-[#142949] font-semibold text-xs transition-colors"
+                                          className="btn-ocean-primary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-semibold text-xs"
                                         >
                                           <span>Acessar ARP no Portal PNCP</span>
                                           <ExternalLink className="w-3.5 h-3.5" />
@@ -778,7 +779,7 @@ export function Top20SelectionModal({
                                           href={item.link_download_arp}
                                           target="_blank"
                                           rel="noopener noreferrer"
-                                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 font-semibold text-xs transition-colors"
+                                          className="btn-glass inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-semibold text-xs"
                                         >
                                           <span>Documento ARP (Download)</span>
                                           <ExternalLink className="w-3.5 h-3.5" />
@@ -786,7 +787,7 @@ export function Top20SelectionModal({
                                       )}
 
                                       {item.arquivos_arp && item.arquivos_arp.length > 0 && (
-                                        <span className="text-slate-500 text-[11px]">
+                                        <span className="text-slate-500 dark:text-slate-400 text-[11px]">
                                           {item.arquivos_arp.length} arquivo(s) oficial(is) anexado(s)
                                         </span>
                                       )}
@@ -811,25 +812,24 @@ export function Top20SelectionModal({
         </div>
 
         {/* Sticky Live Statistical Summary Footer */}
-        <div className="px-5 py-4 bg-slate-100 dark:bg-slate-800/90 border-t border-slate-200 dark:border-slate-700 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="px-5 py-4 bg-slate-900/[0.03] dark:bg-white/[0.03] border-t border-slate-900/[0.08] dark:border-white/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3 sm:gap-5 text-xs">
             <div>
               <span className="text-slate-500 dark:text-slate-400 block text-[10px] uppercase">
                 Selecionados
               </span>
-              <span className="font-mono font-bold text-sm text-slate-900 dark:text-white">
-                {estatisticasSelecionados.quantidade} de{" "}
-                {candidatosTop20.length}
+              <span className="font-mono font-bold text-sm text-slate-900 dark:text-white tabular-nums">
+                {estatisticasSelecionados.quantidade} de {candidatosTop20.length}
               </span>
             </div>
 
-            <div className="h-7 w-px bg-slate-300 dark:bg-slate-700 hidden sm:block" />
+            <div className="h-7 w-px bg-slate-900/10 dark:bg-white/10 hidden sm:block" />
 
             <div>
               <span className="text-slate-500 dark:text-slate-400 block text-[10px] uppercase">
                 {criterioClassificacao === "maior_desconto" ? "Média dos Descontos" : "Média Unitária"}
               </span>
-              <span className="font-mono font-bold text-sm text-[#1B365D] dark:text-[#D4AF37] tabular-nums">
+              <span className="font-mono font-bold text-sm text-sky-700 dark:text-sky-300 tabular-nums">
                 {formatValorOuTaxa(estatisticasSelecionados.media, criterioClassificacao)}
               </span>
             </div>
@@ -838,7 +838,7 @@ export function Top20SelectionModal({
               <span className="text-slate-500 dark:text-slate-400 block text-[10px] uppercase">
                 Mediana
               </span>
-              <span className="font-mono font-bold text-sm text-emerald-700 dark:text-emerald-400 tabular-nums">
+              <span className="font-mono font-bold text-sm text-teal-700 dark:text-teal-300 tabular-nums">
                 {formatValorOuTaxa(estatisticasSelecionados.mediana, criterioClassificacao)}
               </span>
             </div>
@@ -858,10 +858,10 @@ export function Top20SelectionModal({
                 Coef. Variação (CV%)
               </span>
               <span
-                className={`font-mono font-bold text-xs px-2 py-0.5 rounded-full inline-block ${
+                className={`font-mono font-bold text-xs px-2.5 py-0.5 rounded-full inline-block border ${
                   estatisticasSelecionados.coeficienteVariacao <= 25
-                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
-                    : "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300"
+                    ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/25"
+                    : "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25"
                 }`}
               >
                 {estatisticasSelecionados.coeficienteVariacao
@@ -880,7 +880,7 @@ export function Top20SelectionModal({
               type="button"
               onClick={onClose}
               disabled={estatisticasSelecionados.quantidade === 0}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-[#1B365D] to-[#142949] hover:from-[#142949] hover:to-[#0f203a] dark:from-[#B59410] dark:to-[#9A7D0A] dark:text-slate-950 shadow-md disabled:opacity-50 transition-all"
+              className="btn-ocean-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold disabled:opacity-50"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>

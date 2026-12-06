@@ -7,13 +7,22 @@ export const metadata: Metadata = {
     "Plataforma de pesquisa de preços em Atas de Registro de Preços do PNCP com auditoria R1–R7, análise estatística, gráficos de dispersão e exportação para Excel (.xlsx), PDF e CSV. Desenvolvido por Sérgio Dantas Torres.",
   authors: [{ name: "Sérgio Dantas Torres" }],
   icons: {
-    icon: [
-      { url: "/favicon.svg", type: "image/svg+xml" },
-    ],
+    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
     shortcut: ["/favicon.svg"],
     apple: [{ url: "/favicon.svg", type: "image/svg+xml" }],
   },
 };
+
+const themeInitScript = `
+(function() {
+  try {
+    var saved = localStorage.getItem("pncp_theme");
+    if (saved === "dark") {
+      document.documentElement.classList.add("dark");
+    }
+  } catch (e) {}
+})();
+`;
 
 export default function RootLayout({
   children,
@@ -23,6 +32,7 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
         <link rel="apple-touch-icon" href="/favicon.svg" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -32,11 +42,11 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
         <link
-          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen bg-gov-mesh font-sans antialiased selection:bg-[#1B365D] selection:text-white dark:selection:bg-[#B59410] dark:selection:text-slate-950">
+      <body className="min-h-screen font-sans antialiased selection:bg-sky-500/25 selection:text-slate-950 dark:selection:bg-sky-400/30 dark:selection:text-white">
         {children}
       </body>
     </html>

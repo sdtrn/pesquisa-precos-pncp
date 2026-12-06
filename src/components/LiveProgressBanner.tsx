@@ -31,13 +31,17 @@ export function LiveProgressBanner({
     : 10;
 
   return (
-    <div className="mb-6 rounded-2xl border border-[#1B365D]/30 dark:border-[#B59410]/40 bg-gradient-to-r from-[#1B365D]/[0.07] via-white to-[#B59410]/[0.07] dark:from-slate-900 dark:via-slate-900/95 dark:to-slate-800 p-5 shadow-md">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+    <div className="mb-6 rounded-3xl glass-panel border-sky-500/30 p-5 shadow-glass-md">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3.5">
         <div className="flex items-center gap-3">
           {isSearching ? (
-            <Loader2 className="w-5 h-5 text-[#1B365D] dark:text-[#D4AF37] animate-spin shrink-0" />
+            <div className="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/25 flex items-center justify-center shrink-0">
+              <Loader2 className="w-5 h-5 text-sky-600 dark:text-sky-400 animate-spin" />
+            </div>
           ) : (
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+            </div>
           )}
           <div>
             <h4 className="font-heading text-sm font-bold text-slate-900 dark:text-white">
@@ -56,7 +60,7 @@ export function LiveProgressBanner({
           <button
             type="button"
             onClick={onCancel}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-red-700 bg-red-100 hover:bg-red-200 dark:bg-red-950/60 dark:text-red-300 transition-colors self-start sm:self-auto"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-700 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 dark:text-rose-300 transition-colors self-start sm:self-auto"
           >
             <StopCircle className="w-4 h-4" />
             <span>Interromper</span>
@@ -64,38 +68,40 @@ export function LiveProgressBanner({
         )}
       </div>
 
-      {/* Progress Bar */}
-      <div className="w-full h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden mb-3">
+      {/* Shimmer Progress Bar */}
+      <div className="w-full h-2.5 bg-slate-900/[0.07] dark:bg-white/[0.08] rounded-full overflow-hidden mb-3.5">
         <div
-          className="h-full bg-gradient-to-r from-[#1B365D] via-[#2B548E] to-[#B59410] transition-all duration-300"
+          className={`h-full rounded-full bg-gradient-to-r from-[#0b4a75] via-[#0284c7] to-[#2dd4bf] transition-all duration-300 ${
+            isSearching ? "progress-shimmer" : ""
+          }`}
           style={{ width: `${pct}%` }}
         />
       </div>
 
       {/* Real-time Counters */}
       {progresso?.parcial && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-          <div className="px-3 py-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700 flex items-center justify-between">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div className="px-3.5 py-2.5 rounded-2xl bg-white/70 dark:bg-white/[0.04] border border-slate-900/[0.07] dark:border-white/[0.08] flex items-center justify-between">
             <span className="text-slate-500 dark:text-slate-400">
-              Atas Encontradas (Bruto):
+              Atas Encontradas (Bruto)
             </span>
             <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">
               {progresso.parcial.totalAtasEncontradas ?? 0}
             </span>
           </div>
 
-          <div className="px-3 py-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700 flex items-center justify-between">
+          <div className="px-3.5 py-2.5 rounded-2xl bg-white/70 dark:bg-white/[0.04] border border-slate-900/[0.07] dark:border-white/[0.08] flex items-center justify-between">
             <span className="text-slate-500 dark:text-slate-400">
-              Atas no Escopo/Período:
+              Atas no Escopo/Período
             </span>
-            <span className="font-mono font-bold tabular-nums text-[#1B365D] dark:text-[#D4AF37]">
+            <span className="font-mono font-bold tabular-nums text-sky-700 dark:text-sky-300">
               {progresso.parcial.atasValidasEscopoPeriodo ?? 0}
             </span>
           </div>
 
-          <div className="px-3 py-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700 flex items-center justify-between">
+          <div className="px-3.5 py-2.5 rounded-2xl bg-white/70 dark:bg-white/[0.04] border border-slate-900/[0.07] dark:border-white/[0.08] flex items-center justify-between">
             <span className="text-slate-500 dark:text-slate-400">
-              Itens Avaliados:
+              Itens Avaliados
             </span>
             <span className="font-mono font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
               {progresso.parcial.totalItensAvaliados ?? 0}

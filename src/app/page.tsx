@@ -13,12 +13,12 @@ import { Top20SelectionModal } from "@/components/Top20SelectionModal";
 import { AuditAnalyticsDashboard } from "@/components/AuditAnalyticsDashboard";
 import { ConsolidatedReportPanel } from "@/components/ConsolidatedReportPanel";
 import { HistoryDrawer } from "@/components/HistoryDrawer";
+import { usePncpTheme } from "@/components/usePncpTheme";
 import {
   ESCOPO_TODOS,
   ESCOPO_POR_REGIAO,
   STATUS_VIGENTES,
   DATA_VIGENCIA,
-  DATA_ASSINATURA,
   CRITERIO_MENOR_PRECO,
   MODO_NORMALIZACAO_AUTO,
   TOP_N_ITENS_JANELA,
@@ -50,7 +50,15 @@ import {
   exportarHistoricoJson,
   importarHistoricoJson,
 } from "@/lib/storage/history-db";
-import { AlertTriangle, Award, ShieldCheck } from "lucide-react";
+import {
+  AlertTriangle,
+  Award,
+  Building2,
+  History,
+  Scale,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
 
 function getDefaultDateRange(): { inicio: string; fim: string } {
   const fim = hojeRecifeIso();
@@ -60,7 +68,8 @@ function getDefaultDateRange(): { inicio: string; fim: string } {
 }
 
 export default function HomePage() {
-  const [darkMode, setDarkMode] = useState(false);
+  const { darkMode, toggleDarkMode } = usePncpTheme();
+
   const [usuarioLogado, setUsuarioLogado] = useState<{
     id: number;
     nome: string;
@@ -79,7 +88,6 @@ export default function HomePage() {
   const [modoNormalizacao, setModoNormalizacao] =
     useState<ModoNormalizacaoPreco>(MODO_NORMALIZACAO_AUTO);
   const [statusArp, setStatusArp] = useState<string>(STATUS_VIGENTES);
-  // Pré-selecionado "Vigência" como padrão conforme solicitação do usuário
   const [tipoData, setTipoData] = useState<string>(DATA_VIGENCIA);
   const [dataInicial, setDataInicial] = useState<string>("");
   const [dataFinal, setDataFinal] = useState<string>("");
@@ -138,7 +146,6 @@ export default function HomePage() {
       .catch(() => {});
   }, []);
 
-  // Logout seguro encerrando cookie httpOnly e redirecionando para /login
   const handleLogout = async () => {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
@@ -148,17 +155,6 @@ export default function HomePage() {
     window.location.href = "/login";
   };
 
-  // Sync dark mode class on <html>
-  useEffect(() => {
-    const root = document.documentElement;
-    if (darkMode) {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-  }, [darkMode]);
-
-  // Mantém os termos e requisitos sincronizados quando a descrição muda
   const handleChangeDescricao = (novaDescricao: string) => {
     setDescricaoObjeto(novaDescricao);
     if (!novaDescricao.trim()) {
@@ -171,7 +167,6 @@ export default function HomePage() {
     }
   };
 
-  // Extract terms & requirements from object description instantaneously
   const handleAnalyzeRequirements = () => {
     if (!descricaoObjeto.trim()) return;
     setTermosBusca(gerarTermosBusca(descricaoObjeto));
@@ -179,7 +174,6 @@ export default function HomePage() {
     setShowRequirementsPanel(true);
   };
 
-  // Limpa/reseta todos os filtros, requisitos e resultados para iniciar nova pesquisa
   const handleResetSearch = () => {
     abortControllerRef.current?.abort();
     setIsSearching(false);
@@ -209,7 +203,6 @@ export default function HomePage() {
     setDataFinal(fim);
   };
 
-  // Recompute all sorted candidates when `incluirClasseB` or `criterioClassificacao` toggles
   const candidatosTop20Ativos = useMemo(() => {
     if (!resultado) return [];
     return selecionarTodosItensOrdenados(
@@ -261,7 +254,6 @@ export default function HomePage() {
     );
   }, [itensSelecionados, criterioClassificacao]);
 
-  // Execute streaming search against /api/pesquisar
   const handleExecuteSearch = async () => {
     if (!descricaoObjeto.trim()) return;
     setErroPesquisa(null);
@@ -373,7 +365,6 @@ export default function HomePage() {
               setShowTop20Modal(true);
             }
 
-            // Auto-save to history if toggle is enabled
             if (salvarNoHistorico) {
               const allIndices = initialItens.map((_, idx) => idx);
               const reg = criarRegistroHistorico(
@@ -538,7 +529,7 @@ export default function HomePage() {
     <div className="min-h-screen flex flex-col">
       <HeaderInstitucional
         darkMode={darkMode}
-        onToggleDarkMode={() => setDarkMode(!darkMode)}
+        onToggleDarkMode={toggleDarkMode}
         historicoCount={historico.length}
         onOpenHistory={() => {
           if (usuarioLogado?.perfil === "admin") {
@@ -546,55 +537,129 @@ export default function HomePage() {
           }
         }}
         onOpenMunicipiosModal={() => setShowMunicipiosModal(true)}
+        activeRoute="/"
         usuarioLogado={usuarioLogado}
         onLogout={handleLogout}
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {/* Compact Oceano Hero Banner */}
+        <section
+          aria-label="Visão Geral da Plataforma"
+          className="ocean-enter glass-hero rounded-3xl p-5 sm:p-7 mb-6"
+        >
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div className="space-y-2.5 max-w-3xl">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-sky-400/15 text-sky-100 border border-sky-300/25 backdrop-blur-md">
+                  <Scale className="w-3.5 h-3.5 text-cyan-300" />
+                  Lei nº 14.133/2021 • IN SEGES/ME nº 65/2021
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-emerald-400/15 text-emerald-100 border border-emerald-300/25">
+                  <span className="status-dot-pulse" />
+                  Auditoria R1–R7 Ativa
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/[0.07] text-slate-200 border border-white/10">
+                  <Award className="w-3.5 h-3.5 text-sky-300" />
+                  Sérgio Dantas Torres
+                </span>
+              </div>
+
+              <h1 className="font-heading text-xl sm:text-2xl lg:text-[1.75rem] font-extrabold tracking-tight text-white leading-snug">
+                {usuarioLogado?.nome
+                  ? `Olá, ${usuarioLogado.nome.split(" ")[0]}. `
+                  : ""}
+                Cote preços públicos no{" "}
+                <span className="bg-gradient-to-r from-sky-300 via-cyan-300 to-teal-300 bg-clip-text text-transparent">
+                  PNCP
+                </span>{" "}
+                com trilha auditável.
+              </h1>
+
+              <p className="text-xs sm:text-sm text-slate-300/90 leading-relaxed">
+                Varredura de Atas de Registro de Preços com validação de esfera, fuso{" "}
+                <code className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-white/10 text-cyan-200">
+                  America/Recife
+                </code>
+                , saneamento estatístico IQR e exportação para Excel (.xlsx), PDF e CSV.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowMunicipiosModal(true)}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-sky-100 bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 backdrop-blur-md transition-all"
+              >
+                <Building2 className="w-4 h-4 text-cyan-300" />
+                <span>177 Municípios (≥ R$ 1 bi)</span>
+              </button>
+
+              {usuarioLogado?.perfil === "admin" && (
+                <button
+                  type="button"
+                  onClick={() => setShowHistoryDrawer(true)}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-sky-500/20 hover:bg-sky-500/30 border border-sky-300/30 backdrop-blur-md transition-all"
+                >
+                  <History className="w-4 h-4 text-sky-200" />
+                  <span>Pesquisas Salvas</span>
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-400/25 text-cyan-100 tabular-nums">
+                    {historico.length}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+
         {/* 1. Scope Selector Banner */}
-        <ScopeSelectorBanner
-          escopo={escopo}
-          onChangeEscopo={setEscopo}
-          regiaoFiltro={regiaoFiltro}
-          onChangeRegiaoFiltro={setRegiaoFiltro}
-          apenasMunicipiosBilionarios={apenasMunicipiosBilionarios}
-          onChangeApenasMunicipiosBilionarios={setApenasMunicipiosBilionarios}
-          showMunicipiosModal={showMunicipiosModal}
-          onCloseMunicipiosModal={() => setShowMunicipiosModal(false)}
-          onOpenMunicipiosModal={() => setShowMunicipiosModal(true)}
-        />
+        <div className="ocean-enter">
+          <ScopeSelectorBanner
+            escopo={escopo}
+            onChangeEscopo={setEscopo}
+            regiaoFiltro={regiaoFiltro}
+            onChangeRegiaoFiltro={setRegiaoFiltro}
+            apenasMunicipiosBilionarios={apenasMunicipiosBilionarios}
+            onChangeApenasMunicipiosBilionarios={setApenasMunicipiosBilionarios}
+            showMunicipiosModal={showMunicipiosModal}
+            onCloseMunicipiosModal={() => setShowMunicipiosModal(false)}
+            onOpenMunicipiosModal={() => setShowMunicipiosModal(true)}
+          />
+        </div>
 
         {/* 2. Search Parameters Form */}
-        <SearchParametersForm
-          descricaoObjeto={descricaoObjeto}
-          onChangeDescricao={handleChangeDescricao}
-          criterioClassificacao={criterioClassificacao}
-          onChangeCriterioClassificacao={setCriterioClassificacao}
-          modoNormalizacao={modoNormalizacao}
-          onChangeModoNormalizacao={setModoNormalizacao}
-          statusArp={statusArp}
-          onChangeStatusArp={setStatusArp}
-          tipoData={tipoData}
-          onChangeTipoData={setTipoData}
-          dataInicial={dataInicial}
-          onChangeDataInicial={setDataInicial}
-          dataFinal={dataFinal}
-          onChangeDataFinal={setDataFinal}
-          salvarNoHistorico={salvarNoHistorico}
-          onChangeSalvarNoHistorico={setSalvarNoHistorico}
-          onAnalyzeRequirements={handleAnalyzeRequirements}
-          onExecuteSearch={handleExecuteSearch}
-          onResetSearch={handleResetSearch}
-          hasActiveData={Boolean(
-            resultado ||
-              showRequirementsPanel ||
-              termosBusca.length > 0 ||
-              erroPesquisa
-          )}
-          isSearching={isSearching}
-        />
+        <div className="ocean-enter">
+          <SearchParametersForm
+            descricaoObjeto={descricaoObjeto}
+            onChangeDescricao={handleChangeDescricao}
+            criterioClassificacao={criterioClassificacao}
+            onChangeCriterioClassificacao={setCriterioClassificacao}
+            modoNormalizacao={modoNormalizacao}
+            onChangeModoNormalizacao={setModoNormalizacao}
+            statusArp={statusArp}
+            onChangeStatusArp={setStatusArp}
+            tipoData={tipoData}
+            onChangeTipoData={setTipoData}
+            dataInicial={dataInicial}
+            onChangeDataInicial={setDataInicial}
+            dataFinal={dataFinal}
+            onChangeDataFinal={setDataFinal}
+            salvarNoHistorico={salvarNoHistorico}
+            onChangeSalvarNoHistorico={setSalvarNoHistorico}
+            onAnalyzeRequirements={handleAnalyzeRequirements}
+            onExecuteSearch={handleExecuteSearch}
+            onResetSearch={handleResetSearch}
+            hasActiveData={Boolean(
+              resultado ||
+                showRequirementsPanel ||
+                termosBusca.length > 0 ||
+                erroPesquisa
+            )}
+            isSearching={isSearching}
+          />
+        </div>
 
-        {/* 3. Requirements & Search Terms Studio (when opened or populated) */}
+        {/* 3. Requirements & Search Terms Studio */}
         {(showRequirementsPanel || termosBusca.length > 0) && (
           <RequirementsReviewPanel
             termosBusca={termosBusca}
@@ -614,8 +679,8 @@ export default function HomePage() {
 
         {/* Error Alert */}
         {erroPesquisa && (
-          <div className="mb-6 p-4 rounded-2xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 text-xs flex items-center gap-3">
-            <AlertTriangle className="w-5 h-5 shrink-0 text-red-600" />
+          <div className="mb-6 p-4 rounded-2xl glass-panel border-rose-500/30 bg-rose-500/10 text-rose-900 dark:text-rose-200 text-xs flex items-center gap-3">
+            <AlertTriangle className="w-5 h-5 shrink-0 text-rose-600 dark:text-rose-400" />
             <div>
               <div className="font-bold">Aviso na Execução da Pesquisa</div>
               <div>{erroPesquisa}</div>
@@ -625,7 +690,7 @@ export default function HomePage() {
 
         {/* 5. Results Section: Consolidated Report + Analytics & Audit Dashboard */}
         {resultado && (
-          <>
+          <div className="ocean-enter">
             <ConsolidatedReportPanel
               descricaoObjeto={descricaoObjeto}
               resultado={resultado}
@@ -645,7 +710,7 @@ export default function HomePage() {
               estatisticasSelecionados={estatisticasSelecionados}
               criterioClassificacao={criterioClassificacao}
             />
-          </>
+          </div>
         )}
       </main>
 
@@ -679,15 +744,14 @@ export default function HomePage() {
       )}
 
       {/* Institutional Footer & Legal Disclaimers */}
-      <footer className="border-t border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm pt-8 pb-10 px-4 mt-16 transition-colors">
+      <footer className="border-t border-slate-900/[0.08] dark:border-white/[0.08] glass-panel-strong pt-8 pb-10 px-4 mt-14">
         <div className="max-w-7xl mx-auto space-y-6">
-          {/* Independence Declaration & Disclaimer Box */}
-          <div className="rounded-2xl border border-amber-200/80 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/25 p-5 text-xs text-slate-700 dark:text-slate-300 leading-relaxed shadow-sm">
+          <div className="rounded-2xl border border-amber-500/25 bg-amber-500/[0.08] dark:bg-amber-500/[0.07] p-5 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
             <div className="flex flex-col sm:flex-row items-start gap-3.5">
-              <div className="p-2 rounded-xl bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 shrink-0">
+              <div className="p-2.5 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25 shrink-0">
                 <AlertTriangle className="w-5 h-5" />
               </div>
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 <div>
                   <h4 className="font-heading font-bold text-slate-900 dark:text-amber-200 text-sm">
                     Declaração de Independência Institucional e Termo de Uso (Disclaimer)
@@ -700,22 +764,30 @@ export default function HomePage() {
                   Este sistema realiza consultas automatizadas e extração de dados públicos disponibilizados pela API oficial do Portal Nacional de Contratações Públicas (PNCP) estritamente <em>“as is”</em> (no estado em que se encontram). O desenvolvedor não se responsabiliza por eventuais instabilidades técnicas, indisponibilidades da infraestrutura governamental, omissões, dados incompletos ou erros de lançamento contidos nos dados originais fornecidos pelos órgãos licitantes.
                 </p>
                 <p className="text-slate-600 dark:text-slate-400">
-                  <strong className="text-slate-900 dark:text-slate-200">Atenção ao Usuário e Agente Público:</strong> É dever e responsabilidade do usuário final conferir e validar o inteiro teor da Ata de Registro de Preços, seus Termos Aditivos e a vigência diretamente na fonte oficial do PNCP antes da instrução processual ou tomada de decisão administrativa (Lei nº 14.133/2021).
+                  <strong className="text-slate-900 dark:text-slate-200">
+                    Atenção ao Usuário e Agente Público:
+                  </strong>{" "}
+                  É dever e responsabilidade do usuário final conferir e validar o inteiro teor da Ata de Registro de Preços, seus Termos Aditivos e a vigência diretamente na fonte oficial do PNCP antes da instrução processual ou tomada de decisão administrativa (Lei nº 14.133/2021).
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Bottom Bar: System & Author Identification */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-200/70 dark:border-slate-800/70 text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-900/[0.08] dark:border-white/[0.08] text-xs text-slate-500 dark:text-slate-400">
             <div className="flex flex-wrap items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#1B365D] dark:text-[#D4AF37]" />
+              <ShieldCheck className="w-4 h-4 text-sky-700 dark:text-sky-400" />
               <span>
-                <strong>Pesquisa de Preços PNCP</strong> • Auditoria R1–R7 • Fuso Horário Oficial <code className="font-mono font-semibold">America/Recife</code>
+                <strong className="text-slate-800 dark:text-slate-200">
+                  Pesquisa de Preços PNCP
+                </strong>{" "}
+                • Auditoria R1–R7 • Fuso Horário Oficial{" "}
+                <code className="font-mono font-semibold text-sky-700 dark:text-sky-300">
+                  America/Recife
+                </code>
               </span>
             </div>
             <div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-200">
-              <Award className="w-4 h-4 text-[#B59410]" />
+              <Sparkles className="w-4 h-4 text-sky-600 dark:text-cyan-400" />
               <span>Desenvolvido por Sérgio Dantas Torres</span>
             </div>
           </div>

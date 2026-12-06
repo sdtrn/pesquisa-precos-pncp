@@ -28,7 +28,10 @@ import {
   MODO_NORMALIZACAO_AUTO,
   OPCOES_MODO_NORMALIZACAO,
 } from "@/data/constants";
-import type { CriterioClassificacao, ModoNormalizacaoPreco } from "@/lib/domain/types";
+import type {
+  CriterioClassificacao,
+  ModoNormalizacaoPreco,
+} from "@/lib/domain/types";
 import { detectarModoNormalizacaoSugerido } from "@/lib/domain/normalizador-precos";
 import { HelpTooltip } from "@/components/HelpTooltip";
 
@@ -101,13 +104,15 @@ export function SearchParametersForm({
   return (
     <section
       aria-label="Parâmetros da Pesquisa"
-      className="glass-panel rounded-2xl p-5 sm:p-6 shadow-sm mb-6"
+      className="glass-panel rounded-3xl p-5 sm:p-6 mb-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <div className="flex items-center gap-2">
-          <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#1B365D] dark:bg-[#D4AF37]" />
-            <span>2. Especificação do Objeto e Filtros Temporais</span>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div className="flex items-center gap-2.5">
+          <span className="w-6 h-6 rounded-lg bg-gradient-to-br from-[#0b4a75] to-[#0891b2] text-white font-mono text-[11px] font-bold grid place-items-center shadow-sm">
+            02
+          </span>
+          <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+            Especificação do Objeto e Filtros Temporais
           </h2>
           <HelpTooltip
             title="Como configurar a Especificação e os Filtros Temporais?"
@@ -124,7 +129,7 @@ export function SearchParametersForm({
                   "Escolha se deseja consultar apenas atas Vigentes hoje, apenas Não vigentes (vencidas) ou Todas.",
               },
               {
-                label: "Filtrar período por (Padrão: Data de assinatura da ata)",
+                label: "Filtrar período por",
                 description:
                   "Define qual data da Ata será comparada com a Data inicial e a Data final escolhidas ao lado.",
               },
@@ -135,7 +140,7 @@ export function SearchParametersForm({
         {/* Quick Preset Pills */}
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mr-1 flex items-center gap-1">
-            <Sparkles className="w-3.5 h-3.5 text-[#B59410]" />
+            <Sparkles className="w-3.5 h-3.5 text-sky-600 dark:text-cyan-400" />
             Exemplos rápidos:
           </span>
           {PRESETS_EXEMPLOS.map((preset) => (
@@ -158,7 +163,7 @@ export function SearchParametersForm({
                 }
               }}
               disabled={isSearching}
-              className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 hover:bg-[#1B365D] hover:text-white dark:bg-slate-800 dark:hover:bg-[#B59410] dark:hover:text-slate-950 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-colors"
+              className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/75 hover:bg-sky-600 hover:text-white dark:bg-white/[0.06] dark:hover:bg-sky-500 dark:hover:text-slate-950 text-slate-700 dark:text-slate-200 border border-slate-900/10 dark:border-white/10 transition-all"
             >
               {preset.titulo}
             </button>
@@ -172,9 +177,7 @@ export function SearchParametersForm({
           htmlFor="objeto-textarea"
           className="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5 flex items-center gap-1.5"
         >
-          <span>
-            Objeto da compra (com especificações técnicas mínimas e unidade desejada)
-          </span>
+          <span>Objeto da compra (especificações técnicas mínimas e unidade)</span>
           <HelpTooltip
             title="Campo: Objeto da Compra"
             summary="Descreva o bem ou serviço que deseja pesquisar no PNCP."
@@ -199,16 +202,16 @@ export function SearchParametersForm({
           onChange={(e) => onChangeDescricao(e.target.value)}
           disabled={isSearching}
           placeholder="Ex.: Aparelho de ar condicionado tipo split inverter, capacidade de 12000 BTUs, ciclo frio, cor branca."
-          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900/90 px-4 py-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1B365D] dark:focus:ring-[#D4AF37] transition-shadow"
+          className="input-glass w-full rounded-2xl px-4 py-3 text-sm placeholder:text-slate-400"
         />
       </div>
 
       {/* Critério de Julgamento / Classificação */}
-      <div className="mb-5 p-3 sm:p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40">
+      <div className="mb-4 p-3.5 rounded-2xl border border-slate-900/[0.07] dark:border-white/[0.08] bg-slate-900/[0.02] dark:bg-white/[0.02]">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-            <SlidersHorizontal className="w-3.5 h-3.5 text-[#1B365D] dark:text-[#D4AF37]" />
-            <span>Critério de Julgamento / Classificação da Melhor ARP</span>
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+            <span>Critério de Julgamento</span>
             <HelpTooltip
               title="Critério de Julgamento da ARP (Lei 14.133/2021)"
               summary="Define a métrica de vantajosidade e classificação de todas as Atas encontradas:"
@@ -226,10 +229,10 @@ export function SearchParametersForm({
               ]}
             />
           </div>
-          <span className="text-[11px] text-slate-500 font-medium">
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
             {criterioClassificacao === CRITERIO_MAIOR_DESCONTO
-              ? "Classificando por maior % de desconto (ordem decrescente)"
-              : "Classificando por menor valor em R$ (ordem crescente)"}
+              ? "Ordenando por maior % de desconto (decrescente)"
+              : "Ordenando por menor valor em R$ (crescente)"}
           </span>
         </div>
 
@@ -242,17 +245,17 @@ export function SearchParametersForm({
                 type="button"
                 onClick={() => onChangeCriterioClassificacao?.(opt.id)}
                 disabled={isSearching}
-                className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-left transition-all ${
+                className={`flex items-start gap-2.5 p-3 rounded-xl border text-left transition-all ${
                   isSelected
-                    ? "bg-white dark:bg-slate-800 border-[#1B365D] dark:border-[#D4AF37] ring-1 ring-[#1B365D] dark:ring-[#D4AF37] shadow-xs"
-                    : "bg-white/60 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700"
+                    ? "bg-white/95 dark:bg-sky-500/10 border-sky-600 dark:border-sky-400 ring-1 ring-sky-500/35 shadow-glass-sm"
+                    : "bg-white/50 dark:bg-white/[0.03] border-slate-900/[0.08] dark:border-white/[0.08] text-slate-600 dark:text-slate-400 hover:border-sky-500/35"
                 }`}
               >
                 <div
-                  className={`mt-0.5 p-1 rounded-md ${
+                  className={`mt-0.5 p-1.5 rounded-lg ${
                     isSelected
-                      ? "bg-[#1B365D]/10 text-[#1B365D] dark:bg-[#D4AF37]/20 dark:text-[#F3E5AB]"
-                      : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                      ? "bg-sky-500/15 text-sky-700 dark:bg-sky-400/20 dark:text-sky-300"
+                      : "bg-slate-900/[0.05] text-slate-500 dark:bg-white/[0.06] dark:text-slate-400"
                   }`}
                 >
                   {opt.id === CRITERIO_MAIOR_DESCONTO ? (
@@ -271,7 +274,7 @@ export function SearchParametersForm({
                   >
                     {opt.nome}
                   </div>
-                  <div className="text-[11px] text-slate-500 leading-tight mt-0.5">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight mt-0.5">
                     {opt.descricaoCurta}
                   </div>
                 </div>
@@ -281,11 +284,11 @@ export function SearchParametersForm({
         </div>
       </div>
 
-      {/* Padronização de Preço Unitário (Lei 14.133/2021) */}
-      <div className="mb-5 p-3 sm:p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40">
+      {/* Padronização de Preço Unitário */}
+      <div className="mb-5 p-3.5 rounded-2xl border border-slate-900/[0.07] dark:border-white/[0.08] bg-slate-900/[0.02] dark:bg-white/[0.02]">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-            <Calculator className="w-3.5 h-3.5 text-[#1B365D] dark:text-[#D4AF37]" />
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+            <Calculator className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
             <span>Padronização de Preço Unitário (Lei 14.133/2021)</span>
             <HelpTooltip
               title="Padronização de Preço Unitário (Lei 14.133/2021)"
@@ -316,14 +319,14 @@ export function SearchParametersForm({
           </div>
 
           {modoNormalizacao === "auto" && (
-            <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-              <Sparkles className="w-3 h-3 text-amber-500 shrink-0" />
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/10 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200 border border-sky-500/20">
+              <Sparkles className="w-3 h-3 text-cyan-500 shrink-0" />
               <span>
                 {modoDetectado === "posto_mes"
-                  ? "⚡ Auto (Detectado: Mensal por Posto)"
+                  ? "Auto: Mensal por Posto"
                   : modoDetectado === "veiculo_mes"
-                  ? "⚡ Auto (Detectado: Mensal por Veículo)"
-                  : "⚡ Auto (Preço Bruto da Ata)"}
+                  ? "Auto: Mensal por Veículo"
+                  : "Auto: Preço Bruto da Ata"}
               </span>
             </div>
           )}
@@ -338,10 +341,10 @@ export function SearchParametersForm({
                 type="button"
                 onClick={() => onChangeModoNormalizacao?.(opt.id)}
                 disabled={isSearching}
-                className={`flex flex-col p-2.5 rounded-lg border text-left transition-all ${
+                className={`flex flex-col p-3 rounded-xl border text-left transition-all ${
                   isSelected
-                    ? "bg-white dark:bg-slate-800 border-[#1B365D] dark:border-[#D4AF37] ring-1 ring-[#1B365D] dark:ring-[#D4AF37] shadow-xs"
-                    : "bg-white/60 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700"
+                    ? "bg-white/95 dark:bg-sky-500/10 border-sky-600 dark:border-sky-400 ring-1 ring-sky-500/35 shadow-glass-sm"
+                    : "bg-white/50 dark:bg-white/[0.03] border-slate-900/[0.08] dark:border-white/[0.08] text-slate-600 dark:text-slate-400 hover:border-sky-500/35"
                 }`}
               >
                 <div
@@ -353,7 +356,7 @@ export function SearchParametersForm({
                 >
                   {opt.nome}
                 </div>
-                <div className="text-[11px] text-slate-500 leading-tight mt-1">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight mt-1">
                   {opt.descricaoCurta}
                 </div>
               </button>
@@ -364,13 +367,12 @@ export function SearchParametersForm({
 
       {/* Filters Grid: Status, Date Mode, Start Date, End Date */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        {/* Filter 1: Status da ARP */}
         <div>
           <label
             htmlFor="status-arp-select"
             className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5"
           >
-            <Filter className="w-3.5 h-3.5 text-[#1B365D] dark:text-[#D4AF37]" />
+            <Filter className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
             <span>Status da ARP</span>
             <HelpTooltip
               title="Filtro: Status da ARP"
@@ -399,7 +401,7 @@ export function SearchParametersForm({
             value={statusArp}
             onChange={(e) => onChangeStatusArp(e.target.value)}
             disabled={isSearching}
-            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1B365D]"
+            className="input-glass w-full rounded-xl px-3.5 py-2.5 text-xs font-medium"
           >
             {OPCOES_STATUS.map((st) => (
               <option key={st} value={st}>
@@ -409,20 +411,19 @@ export function SearchParametersForm({
           </select>
         </div>
 
-        {/* Filter 2: Filtrar período por */}
         <div>
           <label
             htmlFor="tipo-data-select"
             className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5"
           >
-            <Calendar className="w-3.5 h-3.5 text-[#1B365D] dark:text-[#D4AF37]" />
+            <Calendar className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
             <span>Filtrar período por</span>
             <HelpTooltip
               title="Filtro: Filtrar período por"
               summary="Escolhe qual data da Ata será verificada dentro do intervalo [Data inicial até Data final]:"
               options={[
                 {
-                  label: "Data de assinatura da ata (Pré-selecionado)",
+                  label: "Data de assinatura da ata",
                   description:
                     "Aceita apenas atas que foram ASSINADAS entre a Data inicial e a Data final. É a opção mais direta para garantir preços pactuados recentemente (ex.: últimos 12 meses).",
                 },
@@ -444,7 +445,7 @@ export function SearchParametersForm({
             value={tipoData}
             onChange={(e) => onChangeTipoData(e.target.value)}
             disabled={isSearching}
-            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1B365D]"
+            className="input-glass w-full rounded-xl px-3.5 py-2.5 text-xs font-medium"
           >
             {OPCOES_DATA.map((td) => (
               <option key={td} value={td}>
@@ -457,7 +458,6 @@ export function SearchParametersForm({
           </p>
         </div>
 
-        {/* Filter 3: Data inicial */}
         <div>
           <label
             htmlFor="data-inicial-input"
@@ -493,11 +493,10 @@ export function SearchParametersForm({
             value={dataInicial}
             onChange={(e) => onChangeDataInicial(e.target.value)}
             disabled={isSearching}
-            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1B365D]"
+            className="input-glass w-full rounded-xl px-3.5 py-2 text-xs font-mono"
           />
         </div>
 
-        {/* Filter 4: Data final */}
         <div>
           <label
             htmlFor="data-final-input"
@@ -533,13 +532,13 @@ export function SearchParametersForm({
             value={dataFinal}
             onChange={(e) => onChangeDataFinal(e.target.value)}
             disabled={isSearching}
-            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1B365D]"
+            className="input-glass w-full rounded-xl px-3.5 py-2 text-xs font-mono"
           />
         </div>
       </div>
 
       {isDateInvalid && (
-        <div className="mb-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-xs flex items-center gap-2">
+        <div className="mb-4 p-3 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>
             A <strong>Data inicial</strong> não pode ser posterior à{" "}
@@ -549,7 +548,7 @@ export function SearchParametersForm({
       )}
 
       {/* Bottom Bar: History Toggle + Action Buttons */}
-      <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="pt-4 border-t border-slate-900/[0.07] dark:border-white/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <label className="inline-flex items-center gap-3 cursor-pointer select-none">
             <div className="relative">
@@ -560,19 +559,17 @@ export function SearchParametersForm({
                 disabled={isSearching}
                 className="sr-only peer"
               />
-              <div className="w-10 h-5 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-[#1B365D] dark:peer-checked:bg-[#B59410] transition-colors" />
+              <div className="w-10 h-5 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-sky-600 dark:peer-checked:bg-sky-500 transition-colors" />
               <div className="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform peer-checked:translate-x-5" />
             </div>
             <div className="text-xs">
               <div className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                <BookmarkCheck className="w-3.5 h-3.5 text-[#B59410]" />
-                <span>
-                  Salvar automaticamente no Histórico de Pesquisas (com data/hora da consulta)
-                </span>
+                <BookmarkCheck className="w-3.5 h-3.5 text-sky-600 dark:text-cyan-400" />
+                <span>Salvar automaticamente no Histórico</span>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Armazena localmente a pesquisa com carimbo{" "}
-                <code className="font-mono">DD/MM/AAAA HH:MM:SS</code> para restauração instantânea
+                Grava localmente com carimbo{" "}
+                <code className="font-mono">DD/MM/AAAA HH:MM:SS</code> para restauração imediata
               </p>
             </div>
           </label>
@@ -601,19 +598,19 @@ export function SearchParametersForm({
             onClick={onResetSearch}
             disabled={!descricaoObjeto.trim() && !hasActiveData && !isSearching}
             title="Limpar descrição, filtros, requisitos e resultados para iniciar uma nova pesquisa do zero"
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 dark:bg-slate-800/80 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 border border-slate-300/80 dark:border-slate-700 disabled:opacity-40 transition-all"
+            className="btn-glass inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-400/30 disabled:opacity-40"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Limpar / Nova Pesquisa</span>
+            <span>Limpar / Nova</span>
           </button>
 
           <button
             type="button"
             onClick={onAnalyzeRequirements}
             disabled={isSearching || !descricaoObjeto.trim()}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold text-[#1B365D] dark:text-[#F3E5AB] bg-[#1B365D]/10 hover:bg-[#1B365D]/15 dark:bg-slate-800 dark:hover:bg-slate-700 border border-[#1B365D]/20 dark:border-[#B59410]/30 disabled:opacity-50 transition-all"
+            className="btn-glass inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold text-sky-800 dark:text-sky-200 disabled:opacity-50"
           >
-            <SlidersHorizontal className="w-4 h-4" />
+            <SlidersHorizontal className="w-4 h-4 text-sky-600 dark:text-sky-400" />
             <span>Revisar Termos & Requisitos</span>
           </button>
 
@@ -621,7 +618,7 @@ export function SearchParametersForm({
             type="button"
             onClick={onExecuteSearch}
             disabled={isSearching || !descricaoObjeto.trim() || isDateInvalid}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-[#1B365D] to-[#142949] hover:from-[#142949] hover:to-[#0f203a] dark:from-[#B59410] dark:to-[#9A7D0A] dark:text-slate-950 shadow-md hover:shadow-lg disabled:opacity-50 transition-all"
+            className="btn-ocean-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold disabled:opacity-50"
           >
             <Search className="w-4 h-4" />
             <span>

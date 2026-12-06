@@ -42,15 +42,6 @@ interface AuditAnalyticsDashboardProps {
   criterioClassificacao?: CriterioClassificacao;
 }
 
-function formatBRL(val: number): string {
-  return val.toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
-
 export function AuditAnalyticsDashboard({
   resultado,
   selectedKeys,
@@ -65,7 +56,6 @@ export function AuditAnalyticsDashboard({
   const [buscaDescarte, setBuscaDescarte] = useState("");
   const [filtroMotivoDescarte, setFiltroMotivoDescarte] = useState("TODOS");
 
-  // Prepare Scatter Plot data from all qualified items (A and B)
   const scatterData = useMemo(() => {
     const sorted = [...resultado.itens_candidatos].sort(
       (a, b) => a.valor_unitario - b.valor_unitario
@@ -89,7 +79,6 @@ export function AuditAnalyticsDashboard({
     });
   }, [resultado.itens_candidatos, selectedKeys]);
 
-  // Prepare UF Distribution Data
   const ufDistributionData = useMemo(() => {
     const counts = new Map<string, number>();
     resultado.itens_candidatos.forEach((item) => {
@@ -102,7 +91,6 @@ export function AuditAnalyticsDashboard({
       .slice(0, 12);
   }, [resultado.itens_candidatos]);
 
-  // Prepare Discard Reasons Data
   const discardReasonsData = useMemo(() => {
     return Object.entries(resultado.resumo_descartes || {})
       .map(([motivo, total]) => ({ motivo, total }))
@@ -164,69 +152,108 @@ export function AuditAnalyticsDashboard({
 
   return (
     <section aria-label="Painel de Auditoria e Gráficos" className="mb-8 space-y-6">
-      {/* 4 KPI Summary Cards */}
+      {/* 4 Liquid Glass KPI Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="glass-panel rounded-2xl p-4 border-l-4 border-l-[#1B365D]">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
-            <span className="font-semibold uppercase">Atas Encontradas (Bruto)</span>
-            <FileCheck2 className="w-4 h-4 text-[#1B365D] dark:text-[#D4AF37]" />
+        <div className="glass-panel glass-panel-hover rounded-2xl p-5 flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between">
+            <div className="w-9 h-9 rounded-xl bg-sky-500/12 border border-sky-500/20 flex items-center justify-center text-sky-700 dark:text-sky-300">
+              <FileCheck2 className="w-4 h-4" />
+            </div>
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/10 text-sky-800 dark:text-sky-200 border border-sky-500/20">
+              <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
+              Bruto PNCP
+            </span>
           </div>
-          <div className="font-mono text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
-            {resultado.total_atas_encontradas}
+          <div>
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Atas Encontradas (Bruto)
+            </p>
+            <p className="font-heading text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">
+              {resultado.total_atas_encontradas}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+              Retornadas pela API de consulta do PNCP
+            </p>
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">
-            Retornadas pela API de consulta do PNCP
-          </p>
         </div>
 
-        <div className="glass-panel rounded-2xl p-4 border-l-4 border-l-[#B59410]">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
-            <span className="font-semibold uppercase">Atas no Escopo e Período</span>
-            <Filter className="w-4 h-4 text-[#B59410]" />
+        <div className="glass-panel glass-panel-hover rounded-2xl p-5 flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between">
+            <div className="w-9 h-9 rounded-xl bg-cyan-500/12 border border-cyan-500/20 flex items-center justify-center text-cyan-700 dark:text-cyan-300">
+              <Filter className="w-4 h-4" />
+            </div>
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-500/10 text-cyan-800 dark:text-cyan-200 border border-cyan-500/20">
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-500" />
+              R1 · R2 · R4 · R7
+            </span>
           </div>
-          <div className="font-mono text-2xl font-bold text-[#1B365D] dark:text-[#D4AF37] tabular-nums">
-            {resultado.atas_validas_escopo_periodo}
+          <div>
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Atas no Escopo e Período
+            </p>
+            <p className="font-heading text-2xl font-extrabold text-sky-700 dark:text-sky-300 tabular-nums mt-0.5">
+              {resultado.atas_validas_escopo_periodo}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+              Aprovadas nas regras de validade
+            </p>
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">
-            Aprovadas nas regras R1, R2, R4 e R7
-          </p>
         </div>
 
-        <div className="glass-panel rounded-2xl p-4 border-l-4 border-l-emerald-600">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
-            <span className="font-semibold uppercase">Itens Qualificados (A + B)</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+        <div className="glass-panel glass-panel-hover rounded-2xl p-5 flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between">
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/12 border border-emerald-500/20 flex items-center justify-center text-emerald-700 dark:text-emerald-300">
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 border border-emerald-500/20">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              Qualificados
+            </span>
           </div>
-          <div className="font-mono text-2xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
-            {resultado.itens_candidatos.length}
+          <div>
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Itens Qualificados (A + B)
+            </p>
+            <p className="font-heading text-2xl font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
+              {resultado.itens_candidatos.length}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+              Classe A: <strong>{countClasseA}</strong> • Classe B:{" "}
+              <strong>{countClasseB}</strong> (de {resultado.total_itens_avaliados})
+            </p>
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">
-            Classe A: <strong>{countClasseA}</strong> • Classe B:{" "}
-            <strong>{countClasseB}</strong> (de{" "}
-            {resultado.total_itens_avaliados} avaliados)
-          </p>
         </div>
 
-        <div className="glass-panel rounded-2xl p-4 border-l-4 border-l-rose-600">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
-            <span className="font-semibold uppercase">Registros Descartados</span>
-            <XCircle className="w-4 h-4 text-rose-600" />
+        <div className="glass-panel glass-panel-hover rounded-2xl p-5 flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between">
+            <div className="w-9 h-9 rounded-xl bg-rose-500/12 border border-rose-500/20 flex items-center justify-center text-rose-700 dark:text-rose-300">
+              <XCircle className="w-4 h-4" />
+            </div>
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-800 dark:text-rose-200 border border-rose-500/20">
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+              Expurgados
+            </span>
           </div>
-          <div className="font-mono text-2xl font-bold text-rose-700 dark:text-rose-400 tabular-nums">
-            {resultado.descartados.length}
+          <div>
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Registros Descartados
+            </p>
+            <p className="font-heading text-2xl font-extrabold text-rose-700 dark:text-rose-400 tabular-nums mt-0.5">
+              {resultado.descartados.length}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+              Auditáveis individualmente com motivo exato
+            </p>
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">
-            Auditáveis individualmente com motivo exato
-          </p>
         </div>
       </div>
 
-      {/* API Status Verification Banner (Todos == Vigentes + Não vigentes) */}
+      {/* API Status Verification Banner */}
       {resultado.conferencias_status_api &&
         resultado.conferencias_status_api.length > 0 && (
-          <div className="glass-panel rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <div className="glass-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>
                 Verificação de Consistência da API PNCP (Todos = Vigentes + Não vigentes):
               </span>
@@ -235,10 +262,10 @@ export function AuditAnalyticsDashboard({
               {resultado.conferencias_status_api.map((v) => (
                 <span
                   key={v.termo}
-                  className={`px-2.5 py-1 rounded-lg font-mono text-[11px] border ${
+                  className={`px-2.5 py-1 rounded-xl font-mono text-[11px] border ${
                     v.equacao_valida
-                      ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300"
-                      : "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"
+                      ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-800 dark:text-emerald-300"
+                      : "bg-amber-500/10 border-amber-500/25 text-amber-800 dark:text-amber-300"
                   }`}
                 >
                   <strong>{v.termo}</strong>: Todos ({v.todos}) = Vig (
@@ -250,16 +277,16 @@ export function AuditAnalyticsDashboard({
           </div>
         )}
 
-      {/* Navigation Tabs: Gráficos de Dispersão | Memória de Pesquisa | Descartados */}
-      <div className="glass-panel rounded-2xl overflow-hidden shadow-sm">
-        <div className="border-b border-slate-200 dark:border-slate-800 px-4 pt-3 flex flex-wrap items-center gap-2 bg-slate-50/70 dark:bg-slate-900/50">
+      {/* Navigation Tabs Container */}
+      <div className="glass-panel rounded-3xl overflow-hidden shadow-glass-md">
+        <div className="border-b border-slate-900/[0.08] dark:border-white/[0.08] px-4 py-3 flex flex-wrap items-center gap-2 bg-slate-900/[0.02] dark:bg-white/[0.02]">
           <button
             type="button"
             onClick={() => setActiveAuditTab("graficos")}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold border-b-2 transition-colors ${
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
               activeAuditTab === "graficos"
-                ? "border-[#1B365D] dark:border-[#D4AF37] text-[#1B365D] dark:text-[#D4AF37] bg-white dark:bg-slate-900"
-                : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                ? "bg-gradient-to-r from-[#0b4a75] via-[#0369a1] to-[#0891b2] text-white shadow-ocean-glow"
+                : "text-slate-600 dark:text-slate-300 hover:bg-sky-500/10 hover:text-sky-800 dark:hover:text-sky-200"
             }`}
           >
             <ScatterIcon className="w-4 h-4" />
@@ -269,10 +296,10 @@ export function AuditAnalyticsDashboard({
           <button
             type="button"
             onClick={() => setActiveAuditTab("memoria")}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold border-b-2 transition-colors ${
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
               activeAuditTab === "memoria"
-                ? "border-[#1B365D] dark:border-[#D4AF37] text-[#1B365D] dark:text-[#D4AF37] bg-white dark:bg-slate-900"
-                : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                ? "bg-gradient-to-r from-[#0b4a75] via-[#0369a1] to-[#0891b2] text-white shadow-ocean-glow"
+                : "text-slate-600 dark:text-slate-300 hover:bg-sky-500/10 hover:text-sky-800 dark:hover:text-sky-200"
             }`}
           >
             <Table2 className="w-4 h-4" />
@@ -284,10 +311,10 @@ export function AuditAnalyticsDashboard({
           <button
             type="button"
             onClick={() => setActiveAuditTab("descartados")}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold border-b-2 transition-colors ${
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
               activeAuditTab === "descartados"
-                ? "border-[#1B365D] dark:border-[#D4AF37] text-[#1B365D] dark:text-[#D4AF37] bg-white dark:bg-slate-900"
-                : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                ? "bg-gradient-to-r from-[#0b4a75] via-[#0369a1] to-[#0891b2] text-white shadow-ocean-glow"
+                : "text-slate-600 dark:text-slate-300 hover:bg-sky-500/10 hover:text-sky-800 dark:hover:text-sky-200"
             }`}
           >
             <AlertOctagon className="w-4 h-4" />
@@ -295,15 +322,15 @@ export function AuditAnalyticsDashboard({
           </button>
         </div>
 
-        <div className="p-5">
+        <div className="p-5 sm:p-6">
           {activeAuditTab === "graficos" && (
             <div className="space-y-6">
               {/* Chart 1: Price Dispersion Scatter Plot */}
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60">
+              <div className="p-4 sm:p-5 rounded-2xl border border-slate-900/[0.08] dark:border-white/[0.08] bg-white/75 dark:bg-white/[0.03]">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                   <div>
                     <h3 className="font-heading text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                      <ScatterIcon className="w-4 h-4 text-[#B59410]" />
+                      <ScatterIcon className="w-4 h-4 text-sky-600 dark:text-cyan-400" />
                       {criterioClassificacao === "maior_desconto"
                         ? "Gráfico de Dispersão das Taxas de Desconto (%)"
                         : resultado.unidade_referencia_padrao &&
@@ -311,13 +338,13 @@ export function AuditAnalyticsDashboard({
                         ? `Gráfico de Dispersão dos Preços Unitários (${resultado.unidade_referencia_padrao})`
                         : "Gráfico de Dispersão dos Preços Unitários Homologados (R$)"}
                     </h3>
-                    <p className="text-xs text-slate-500">
-                      Pontos dourados indicam itens selecionados para a consolidação; linhas tracejadas indicam a Média ({formatValorOuTaxa(estatisticasSelecionados.media, criterioClassificacao)}) e a Mediana ({formatValorOuTaxa(estatisticasSelecionados.mediana, criterioClassificacao)}) da seleção.
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Pontos azul-ciano indicam itens selecionados para a consolidação; linhas tracejadas indicam a Média ({formatValorOuTaxa(estatisticasSelecionados.media, criterioClassificacao)}) e a Mediana ({formatValorOuTaxa(estatisticasSelecionados.mediana, criterioClassificacao)}) da seleção.
                     </p>
                   </div>
-                  <div className="flex items-center gap-4 text-xs">
+                  <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-300">
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3 h-3 rounded-full bg-[#B59410]" />
+                      <span className="w-3 h-3 rounded-full bg-[#0284c7] ring-2 ring-sky-400/30" />
                       Selecionado na Consolidação
                     </span>
                     <span className="inline-flex items-center gap-1.5">
@@ -338,34 +365,48 @@ export function AuditAnalyticsDashboard({
                         data={scatterData}
                         margin={{ top: 15, right: 25, bottom: 10, left: 20 }}
                       >
-                        <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
+                        <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.18} />
                         <XAxis
                           dataKey="index"
                           type="number"
                           name="Ordem"
-                          tick={{ fontSize: 11 }}
+                          tick={{ fontSize: 11, fill: "#64748b" }}
                           domain={[0, scatterData.length + 1]}
                         />
                         <YAxis
-                          tick={{ fontSize: 11 }}
-                          tickFormatter={(v) =>
+                          tick={{ fontSize: 11, fill: "#64748b" }}
+                          tickFormatter={(v: number) =>
                             criterioClassificacao === "maior_desconto"
                               ? `${v}%`
                               : `R$ ${v}`
                           }
                         />
                         <Tooltip
-                          content={({ active, payload }) => {
-                            if (!active || !payload || !payload.length)
-                              return null;
-                            const d = payload[0].payload;
+                          content={({
+                            active,
+                            payload,
+                          }: {
+                            active?: boolean;
+                            payload?: ReadonlyArray<{
+                              payload?: {
+                                valorUnitario: number;
+                                classificacao: string;
+                                descricao: string;
+                                orgao: string;
+                                arp: string;
+                                fornecedor: string;
+                              };
+                            }>;
+                          }) => {
+                            const d = payload?.[0]?.payload;
+                            if (!active || !d) return null;
                             return (
-                              <div className="p-3 rounded-xl bg-slate-900 text-white text-xs shadow-xl border border-slate-700 max-w-xs">
-                                <div className="font-bold text-[#F3E5AB] mb-1">
-                                  {formatValorOuTaxa(d.valorUnitario, criterioClassificacao)} (Aderência{" "}
+                              <div className="p-3 rounded-2xl bg-[#071a2f]/95 text-white text-xs shadow-glass-lg border border-sky-400/25 backdrop-blur-xl max-w-xs">
+                                <div className="font-mono font-bold text-cyan-300 mb-1">
+                                  {formatValorOuTaxa(d.valorUnitario, criterioClassificacao)} (Classe{" "}
                                   {d.classificacao})
                                 </div>
-                                <div className="font-medium line-clamp-2 mb-1">
+                                <div className="font-medium line-clamp-2 mb-1 text-white">
                                   {d.descricao}
                                 </div>
                                 <div className="text-slate-300 text-[11px]">
@@ -382,7 +423,7 @@ export function AuditAnalyticsDashboard({
                           <>
                             <ReferenceLine
                               y={estatisticasSelecionados.media}
-                              stroke="#1B365D"
+                              stroke="#0b4a75"
                               strokeDasharray="5 5"
                               strokeWidth={2}
                               label={{
@@ -391,13 +432,13 @@ export function AuditAnalyticsDashboard({
                                   criterioClassificacao
                                 )}`,
                                 position: "insideTopRight",
-                                fill: "#1B365D",
+                                fill: "#0369a1",
                                 fontSize: 11,
                               }}
                             />
                             <ReferenceLine
                               y={estatisticasSelecionados.mediana}
-                              stroke="#10B981"
+                              stroke="#0d9488"
                               strokeDasharray="3 3"
                               strokeWidth={2}
                               label={{
@@ -406,7 +447,7 @@ export function AuditAnalyticsDashboard({
                                   criterioClassificacao
                                 )}`,
                                 position: "insideBottomRight",
-                                fill: "#10B981",
+                                fill: "#0d9488",
                                 fontSize: 11,
                               }}
                             />
@@ -415,7 +456,7 @@ export function AuditAnalyticsDashboard({
                         <Scatter
                           name="Selecionado"
                           dataKey="selecionado"
-                          fill="#B59410"
+                          fill="#0284c7"
                         />
                         <Scatter
                           name="Qualificado (Não Selecionado)"
@@ -430,9 +471,9 @@ export function AuditAnalyticsDashboard({
 
               {/* Charts 2 & 3: UF Distribution and Discard Breakdown */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60">
-                  <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
-                    <BarChart3 className="w-4 h-4 text-[#1B365D] dark:text-[#D4AF37]" />
+                <div className="p-4 sm:p-5 rounded-2xl border border-slate-900/[0.08] dark:border-white/[0.08] bg-white/75 dark:bg-white/[0.03]">
+                  <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 mb-3 flex items-center gap-2">
+                    <BarChart3 className="w-4 h-4 text-sky-600 dark:text-cyan-400" />
                     Itens Qualificados por UF
                   </h4>
                   {ufDistributionData.length === 0 ? (
@@ -443,19 +484,38 @@ export function AuditAnalyticsDashboard({
                     <div className="h-56 w-full">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={ufDistributionData}>
-                          <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                          <XAxis dataKey="uf" tick={{ fontSize: 11 }} />
-                          <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-                          <Tooltip />
+                          <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.18} />
+                          <XAxis dataKey="uf" tick={{ fontSize: 11, fill: "#64748b" }} />
+                          <YAxis tick={{ fontSize: 11, fill: "#64748b" }} allowDecimals={false} />
+                          <Tooltip
+                            content={({
+                              active,
+                              payload,
+                              label,
+                            }: {
+                              active?: boolean;
+                              payload?: ReadonlyArray<{ value?: unknown }>;
+                              label?: string | number;
+                            }) => {
+                              if (!active || !payload || !payload.length) return null;
+                              return (
+                                <div className="px-3 py-2 rounded-xl bg-[#071a2f]/95 text-white text-xs shadow-glass-md border border-sky-400/25">
+                                  <div className="font-mono font-bold text-cyan-300">
+                                    UF {label}: {String(payload[0].value ?? 0)} item(ns)
+                                  </div>
+                                </div>
+                              );
+                            }}
+                          />
                           <Bar
                             dataKey="total"
                             name="Itens"
-                            radius={[6, 6, 0, 0]}
+                            radius={[8, 8, 0, 0]}
                           >
                             {ufDistributionData.map((_, i) => (
                               <Cell
                                 key={i}
-                                fill={i === 0 ? "#B59410" : "#1B365D"}
+                                fill={i === 0 ? "#0891b2" : "#0b4a75"}
                               />
                             ))}
                           </Bar>
@@ -465,9 +525,9 @@ export function AuditAnalyticsDashboard({
                   )}
                 </div>
 
-                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60">
-                  <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
-                    <AlertOctagon className="w-4 h-4 text-rose-600" />
+                <div className="p-4 sm:p-5 rounded-2xl border border-slate-900/[0.08] dark:border-white/[0.08] bg-white/75 dark:bg-white/[0.03]">
+                  <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 mb-3 flex items-center gap-2">
+                    <AlertOctagon className="w-4 h-4 text-rose-600 dark:text-rose-400" />
                     Principais Motivos de Descarte (Auditoria R1–R7)
                   </h4>
                   {discardReasonsData.length === 0 ? (
@@ -488,13 +548,13 @@ export function AuditAnalyticsDashboard({
                               <span className="font-medium text-slate-700 dark:text-slate-300 truncate max-w-[80%]">
                                 {d.motivo}
                               </span>
-                              <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+                              <span className="font-mono font-bold text-rose-600 dark:text-rose-400 tabular-nums">
                                 {d.total}
                               </span>
                             </div>
-                            <div className="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                            <div className="w-full h-2 bg-slate-900/[0.06] dark:bg-white/[0.08] rounded-full overflow-hidden">
                               <div
-                                className="h-full bg-rose-500/80 rounded-full"
+                                className="h-full bg-gradient-to-r from-rose-500 to-amber-500 rounded-full"
                                 style={{ width: `${pct}%` }}
                               />
                             </div>
@@ -512,20 +572,20 @@ export function AuditAnalyticsDashboard({
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row gap-3">
                 <div className="relative flex-1">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={buscaMemoria}
                     onChange={(e) => setBuscaMemoria(e.target.value)}
                     placeholder="Pesquisar na Memória de Pesquisa por descrição, órgão, UF ou fornecedor..."
-                    className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                    className="input-glass w-full pl-9 pr-3 py-2 rounded-xl text-xs"
                   />
                 </div>
                 <div className="flex items-center gap-1.5">
                   <select
                     value={filtroClasseMemoria}
                     onChange={(e) => setFiltroClasseMemoria(e.target.value)}
-                    className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono"
+                    className="input-glass px-3 py-2 rounded-xl text-xs font-mono"
                   >
                     <option value="TODAS">
                       Classes A e B ({resultado.itens_candidatos.length})
@@ -556,12 +616,12 @@ export function AuditAnalyticsDashboard({
                 </div>
               </div>
 
-              <div className="overflow-x-auto max-h-96 rounded-xl border border-slate-200 dark:border-slate-800">
+              <div className="overflow-x-auto max-h-96 rounded-2xl border border-slate-900/[0.08] dark:border-white/[0.08] bg-white/75 dark:bg-slate-950/40">
                 <table className="w-full text-left border-collapse text-xs">
-                  <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                  <thead className="sticky top-0 bg-slate-100/95 dark:bg-slate-900/95 backdrop-blur-md text-slate-600 dark:text-slate-300 border-b border-slate-900/[0.08] dark:border-white/[0.08]">
                     <tr>
-                      <th className="py-2 px-3">Aderência</th>
-                      <th className="py-2 px-3 text-right">
+                      <th className="py-2.5 px-3">Aderência</th>
+                      <th className="py-2.5 px-3 text-right">
                         {criterioClassificacao === "maior_desconto"
                           ? "Desconto (%)"
                           : resultado.unidade_referencia_padrao &&
@@ -569,32 +629,32 @@ export function AuditAnalyticsDashboard({
                           ? `Valor Unit. (${resultado.unidade_referencia_padrao})`
                           : "Valor Unit."}
                       </th>
-                      <th className="py-2 px-2">Unid.</th>
-                      <th className="py-2 px-3">Descrição do Objeto</th>
-                      <th className="py-2 px-3">Órgão/UF</th>
-                      <th className="py-2 px-3">ARP</th>
-                      <th className="py-2 px-3">Detalhe da Aderência</th>
-                      <th className="py-2 px-2 text-center">Link</th>
+                      <th className="py-2.5 px-2">Unid.</th>
+                      <th className="py-2.5 px-3">Descrição do Objeto</th>
+                      <th className="py-2.5 px-3">Órgão/UF</th>
+                      <th className="py-2.5 px-3">ARP</th>
+                      <th className="py-2.5 px-3">Detalhe da Aderência</th>
+                      <th className="py-2.5 px-2 text-center">Link</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  <tbody className="divide-y divide-slate-900/[0.06] dark:divide-white/[0.06]">
                     {memoriaFiltrada.slice(0, 200).map((item, idx) => (
                       <tr
                         key={`${chaveItemUnica(item)}-${idx}`}
-                        className="hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                        className="hover:bg-sky-500/[0.05] transition-colors"
                       >
                         <td className="py-2 px-3 font-mono font-bold">
                           <span
-                            className={`px-2 py-0.5 rounded text-[11px] ${
+                            className={`px-2 py-0.5 rounded-md text-[11px] border ${
                               item.aderencia === "A"
-                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
-                                : "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300"
+                                ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/25"
+                                : "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25"
                             }`}
                           >
                             {item.aderencia}
                           </span>
                         </td>
-                        <td className="py-2 px-3 text-right font-mono font-bold whitespace-nowrap">
+                        <td className="py-2 px-3 text-right font-mono font-bold whitespace-nowrap tabular-nums">
                           <div className="flex items-center justify-end gap-1.5">
                             {item.normalizado && (
                               <span
@@ -603,7 +663,7 @@ export function AuditAnalyticsDashboard({
                                     ? `Cálculo normalizado (Lei 14.133/2021):\n${item.formula_normalizacao}\nOriginal: ${item.valor_original !== undefined ? `R$ ${item.valor_original.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : "não informado"}`
                                     : `Preço normalizado. Original: R$ ${item.valor_original}`
                                 }
-                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-200 dark:border-blue-800 cursor-help"
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-sky-500/15 text-sky-800 dark:text-sky-200 border border-sky-500/25 cursor-help"
                               >
                                 <Calculator className="w-3 h-3 shrink-0" />
                                 <span className="hidden sm:inline">Norm.</span>
@@ -618,7 +678,7 @@ export function AuditAnalyticsDashboard({
                           {item.normalizado && item.unidade_referencia ? (
                             <span
                               title={`Unidade de referência: ${item.unidade_referencia}`}
-                              className="text-blue-700 dark:text-blue-300 font-semibold cursor-help"
+                              className="text-sky-700 dark:text-sky-300 font-semibold cursor-help"
                             >
                               {item.unidade_referencia.replace("R$/", "")}
                             </span>
@@ -635,7 +695,7 @@ export function AuditAnalyticsDashboard({
                         <td className="py-2 px-3 font-mono whitespace-nowrap">
                           {item.numero_arp_licitacao}
                         </td>
-                        <td className="py-2 px-3 text-slate-500 max-w-[200px] truncate">
+                        <td className="py-2 px-3 text-slate-500 dark:text-slate-400 max-w-[200px] truncate">
                           {item.detalhe_aderencia}
                         </td>
                         <td className="py-2 px-2 text-center">
@@ -644,7 +704,7 @@ export function AuditAnalyticsDashboard({
                               href={item.link_ata_pncp}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex p-1 text-[#1B365D] dark:text-[#D4AF37]"
+                              className="inline-flex p-1.5 rounded-lg text-sky-700 dark:text-sky-300 hover:bg-sky-500/15 transition-colors"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                             </a>
@@ -662,20 +722,20 @@ export function AuditAnalyticsDashboard({
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row gap-3">
                 <div className="relative flex-1">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={buscaDescarte}
                     onChange={(e) => setBuscaDescarte(e.target.value)}
                     placeholder="Pesquisar nos registros descartados por órgão, ARP ou descrição..."
-                    className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                    className="input-glass w-full pl-9 pr-3 py-2 rounded-xl text-xs"
                   />
                 </div>
                 <div className="flex items-center gap-1.5">
                   <select
                     value={filtroMotivoDescarte}
                     onChange={(e) => setFiltroMotivoDescarte(e.target.value)}
-                    className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                    className="input-glass px-3 py-2 rounded-xl text-xs"
                   >
                     <option value="TODOS">
                       Todos os motivos ({resultado.descartados.length})
@@ -694,31 +754,31 @@ export function AuditAnalyticsDashboard({
                 </div>
               </div>
 
-              <div className="overflow-x-auto max-h-96 rounded-xl border border-slate-200 dark:border-slate-800">
+              <div className="overflow-x-auto max-h-96 rounded-2xl border border-slate-900/[0.08] dark:border-white/[0.08] bg-white/75 dark:bg-slate-950/40">
                 <table className="w-full text-left border-collapse text-xs">
-                  <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                  <thead className="sticky top-0 bg-slate-100/95 dark:bg-slate-900/95 backdrop-blur-md text-slate-600 dark:text-slate-300 border-b border-slate-900/[0.08] dark:border-white/[0.08]">
                     <tr>
-                      <th className="py-2 px-3">Nível</th>
-                      <th className="py-2 px-3">Motivo do Descarte</th>
-                      <th className="py-2 px-3">Descrição do Objeto / Item</th>
-                      <th className="py-2 px-3">Órgão/UF</th>
-                      <th className="py-2 px-2">Esfera</th>
-                      <th className="py-2 px-3">Nº ARP / Controle</th>
+                      <th className="py-2.5 px-3">Nível</th>
+                      <th className="py-2.5 px-3">Motivo do Descarte</th>
+                      <th className="py-2.5 px-3">Descrição do Objeto / Item</th>
+                      <th className="py-2.5 px-3">Órgão/UF</th>
+                      <th className="py-2.5 px-2">Esfera</th>
+                      <th className="py-2.5 px-3">Nº ARP / Controle</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  <tbody className="divide-y divide-slate-900/[0.06] dark:divide-white/[0.06]">
                     {descartadosFiltrados.slice(0, 200).map((reg, idx) => (
                       <tr
                         key={idx}
-                        className="hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                        className="hover:bg-sky-500/[0.05] transition-colors"
                       >
-                        <td className="py-2 px-3 font-mono font-semibold text-rose-600">
+                        <td className="py-2 px-3 font-mono font-semibold text-rose-600 dark:text-rose-400">
                           {reg.Nível}
                         </td>
                         <td className="py-2 px-3 font-medium text-slate-900 dark:text-white">
                           {reg["Motivo do Descarte"]}
                         </td>
-                        <td className="py-2 px-3 text-slate-500 max-w-md truncate">
+                        <td className="py-2 px-3 text-slate-500 dark:text-slate-400 max-w-md truncate">
                           {reg["Descrição do Objeto / Item"]}
                         </td>
                         <td className="py-2 px-3 max-w-[180px] truncate">

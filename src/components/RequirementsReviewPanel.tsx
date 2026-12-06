@@ -74,15 +74,17 @@ export function RequirementsReviewPanel({
   return (
     <section
       aria-label="Revisão de Termos e Requisitos Mínimos"
-      className="glass-panel rounded-2xl p-5 mb-6 border border-[#1B365D]/20 dark:border-[#B59410]/30"
+      className="glass-panel rounded-3xl p-5 mb-6"
     >
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <Sliders className="w-4 h-4 text-[#1B365D] dark:text-[#D4AF37]" />
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="p-1.5 rounded-lg bg-sky-500/10 text-sky-700 dark:text-sky-300">
+            <Sliders className="w-4 h-4" />
+          </div>
           <h3 className="font-heading text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
-            Estúdio de Termos de Busca & Requisitos Mínimos (Classificação A, B, C)
+            Termos de Busca & Requisitos Mínimos (A, B, C)
           </h3>
-          <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-sky-500/10 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200 border border-sky-500/20">
             {termosBusca.length} termo(s) • {requisitos.length} requisito(s)
           </span>
         </div>
@@ -91,7 +93,7 @@ export function RequirementsReviewPanel({
           <button
             type="button"
             onClick={onReextractFromText}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white bg-slate-100 dark:bg-slate-800"
+            className="btn-glass inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium"
             title="Reextrair termos e requisitos a partir do texto do objeto"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -100,7 +102,8 @@ export function RequirementsReviewPanel({
           <button
             type="button"
             onClick={() => setIsOpen(!isOpen)}
-            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="btn-glass p-1.5 rounded-xl"
+            aria-label={isOpen ? "Recolher painel de requisitos" : "Expandir painel de requisitos"}
           >
             {isOpen ? (
               <ChevronUp className="w-4 h-4" />
@@ -112,82 +115,80 @@ export function RequirementsReviewPanel({
       </div>
 
       {isOpen && (
-        <div className="mt-4 pt-4 border-t border-slate-200/70 dark:border-slate-800 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="mt-4 pt-4 border-t border-slate-900/[0.07] dark:border-white/[0.08] grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Left column: Search Terms */}
-          <div className="lg:col-span-5 space-y-4">
-            <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
-                <Tag className="w-3.5 h-3.5 text-[#B59410]" />
-                <span>Termos de Busca Consultados no PNCP</span>
-                <HelpTooltip
-                  title="Filtro: Termos de Busca no PNCP"
-                  summary="Palavras-chave enviadas à API de busca do PNCP para localizar Atas relacionadas ao seu objeto."
-                  options={[
-                    {
-                      label: "Múltiplos termos",
-                      description:
-                        "O sistema consulta cada termo e unifica as atas sem duplicidade.",
-                    },
-                    {
-                      label: "Edição livre",
-                      description:
-                        "Você pode remover termos genéricos clicando no '×' ou adicionar sinônimos específicos.",
-                    },
-                  ]}
-                />
-              </label>
-              <div className="flex flex-wrap gap-1.5 mb-2">
-                {termosBusca.map((termo, idx) => (
-                  <span
-                    key={`${termo}-${idx}`}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-medium bg-[#1B365D] text-white dark:bg-[#244472]"
-                  >
-                    <span>{termo}</span>
-                    {termosBusca.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveTermo(idx)}
-                        className="text-slate-300 hover:text-white"
-                        title="Remover termo"
-                      >
-                        ×
-                      </button>
-                    )}
-                  </span>
-                ))}
-              </div>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={novoTermo}
-                  onChange={(e) => setNovoTermo(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleAddTermo();
-                    }
-                  }}
-                  placeholder="Adicionar termo de busca..."
-                  className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white"
-                />
-                <button
-                  type="button"
-                  onClick={handleAddTermo}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200"
+          <div className="lg:col-span-5 space-y-3">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+              <Tag className="w-3.5 h-3.5 text-sky-600 dark:text-cyan-400" />
+              <span>Termos de Busca no PNCP</span>
+              <HelpTooltip
+                title="Filtro: Termos de Busca no PNCP"
+                summary="Palavras-chave enviadas à API de busca do PNCP para localizar Atas relacionadas ao seu objeto."
+                options={[
+                  {
+                    label: "Múltiplos termos",
+                    description:
+                      "O sistema consulta cada termo e unifica as atas sem duplicidade.",
+                  },
+                  {
+                    label: "Edição livre",
+                    description:
+                      "Você pode remover termos genéricos clicando no '×' ou adicionar sinônimos específicos.",
+                  },
+                ]}
+              />
+            </label>
+
+            <div className="flex flex-wrap gap-1.5">
+              {termosBusca.map((termo, idx) => (
+                <span
+                  key={`${termo}-${idx}`}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-mono font-medium bg-gradient-to-r from-[#0b4a75] to-[#0369a1] text-white shadow-glass-sm border border-sky-400/30"
                 >
-                  Adicionar
-                </button>
-              </div>
+                  <span>{termo}</span>
+                  {termosBusca.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveTermo(idx)}
+                      className="text-sky-200 hover:text-white transition-colors"
+                      title="Remover termo"
+                    >
+                      ×
+                    </button>
+                  )}
+                </span>
+              ))}
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={novoTermo}
+                onChange={(e) => setNovoTermo(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleAddTermo();
+                  }
+                }}
+                placeholder="Adicionar termo de busca..."
+                className="input-glass flex-1 rounded-xl px-3 py-1.5 text-xs"
+              />
+              <button
+                type="button"
+                onClick={handleAddTermo}
+                className="btn-glass px-3 py-1.5 rounded-xl text-xs font-semibold"
+              >
+                Adicionar
+              </button>
             </div>
           </div>
 
           {/* Right column: Minimum Requirements Table */}
           <div className="lg:col-span-7">
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
               <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <span>
-                  Requisitos Técnicos Mínimos (Itens abaixo do mínimo são descartados como C)
-                </span>
+                <span>Requisitos Técnicos Mínimos (descarta inferiores como C)</span>
                 <HelpTooltip
                   title="Filtro: Requisitos Técnicos Mínimos (A, B, C)"
                   summary="Regras usadas para julgar cada item homologado dentro das Atas encontradas:"
@@ -214,7 +215,7 @@ export function RequirementsReviewPanel({
               <button
                 type="button"
                 onClick={handleAddRequisito}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#1B365D]/10 text-[#1B365D] dark:bg-[#B59410]/20 dark:text-[#F3E5AB] hover:opacity-90"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold bg-sky-500/10 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200 border border-sky-500/20 hover:bg-sky-500/20 transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Adicionar Requisito
@@ -222,14 +223,14 @@ export function RequirementsReviewPanel({
             </div>
 
             {requisitos.length === 0 ? (
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-500 text-center">
+              <div className="p-4 rounded-2xl bg-slate-900/[0.02] dark:bg-white/[0.02] border border-dashed border-slate-900/15 dark:border-white/15 text-xs text-slate-500 dark:text-slate-400 text-center">
                 Nenhum requisito configurado. Clique em Reextrair ou Adicionar Requisito.
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+              <div className="overflow-x-auto rounded-2xl border border-slate-900/[0.08] dark:border-white/[0.08] bg-white/60 dark:bg-slate-900/40">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300">
+                    <tr className="bg-slate-900/[0.03] dark:bg-white/[0.04] text-slate-600 dark:text-slate-300 border-b border-slate-900/[0.07] dark:border-white/[0.08]">
                       <th className="py-2 px-2.5">Atributo</th>
                       <th className="py-2 px-2.5">Operador</th>
                       <th className="py-2 px-2.5">Valor</th>
@@ -238,9 +239,9 @@ export function RequirementsReviewPanel({
                       <th className="py-2 px-2.5 text-right">Ação</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                  <tbody className="divide-y divide-slate-900/[0.06] dark:divide-white/[0.06]">
                     {requisitos.map((req, idx) => (
-                      <tr key={idx}>
+                      <tr key={idx} className="hover:bg-sky-500/[0.04]">
                         <td className="py-1.5 px-2">
                           <input
                             type="text"
@@ -250,7 +251,7 @@ export function RequirementsReviewPanel({
                                 Atributo: e.target.value,
                               })
                             }
-                            className="w-full rounded border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-1 text-xs font-medium"
+                            className="input-glass w-full rounded-lg px-2 py-1 text-xs font-medium"
                           />
                         </td>
                         <td className="py-1.5 px-2">
@@ -261,7 +262,7 @@ export function RequirementsReviewPanel({
                                 Operador: e.target.value,
                               })
                             }
-                            className="rounded border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-1 text-xs font-mono"
+                            className="input-glass rounded-lg px-2 py-1 text-xs font-mono"
                           >
                             {OPERADORES.map((op) => (
                               <option key={op} value={op}>
@@ -279,7 +280,7 @@ export function RequirementsReviewPanel({
                                 Valor: e.target.value,
                               })
                             }
-                            className="w-24 rounded border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-1 text-xs font-mono"
+                            className="input-glass w-24 rounded-lg px-2 py-1 text-xs font-mono"
                           />
                         </td>
                         <td className="py-1.5 px-2">
@@ -291,7 +292,7 @@ export function RequirementsReviewPanel({
                                 Unidade: e.target.value,
                               })
                             }
-                            className="w-16 rounded border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-1 text-xs font-mono"
+                            className="input-glass w-16 rounded-lg px-2 py-1 text-xs font-mono"
                           />
                         </td>
                         <td className="py-1.5 px-2 text-center">
@@ -303,14 +304,14 @@ export function RequirementsReviewPanel({
                                 Obrigatorio: e.target.checked,
                               })
                             }
-                            className="rounded border-slate-300"
+                            className="rounded border-slate-300 accent-sky-600"
                           />
                         </td>
                         <td className="py-1.5 px-2 text-right">
                           <button
                             type="button"
                             onClick={() => handleRemoveRequisito(idx)}
-                            className="p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded"
+                            className="p-1 text-rose-500 hover:bg-rose-500/10 rounded-lg transition-colors"
                             title="Remover requisito"
                           >
                             <Trash2 className="w-3.5 h-3.5" />

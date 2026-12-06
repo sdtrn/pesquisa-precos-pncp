@@ -40,7 +40,6 @@ export default function CadastroPage() {
     e.preventDefault();
     setErro(null);
 
-    // Validação client-side de paridade de senhas
     if (senha !== confirmacaoSenha) {
       setErro("As senhas informadas não coincidem. Verifique e tente novamente.");
       return;
@@ -95,9 +94,8 @@ export default function CadastroPage() {
   return (
     <AuthSplitShell>
       {sucesso ? (
-        /* Estado de Sucesso pós-envio */
         <div className="space-y-6 text-center py-2">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-sm">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-sm">
             <CheckCircle2 className="w-8 h-8" />
           </div>
 
@@ -110,12 +108,20 @@ export default function CadastroPage() {
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-left text-xs text-slate-600 dark:text-slate-400 space-y-2">
-            <p className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-              <span>Próximos passos e validação:</span>
+          <div className="p-4 rounded-2xl bg-slate-500/[0.06] border border-slate-500/15 text-left text-xs text-slate-600 dark:text-slate-400 space-y-2">
+            <p className="font-semibold text-slate-800 dark:text-slate-200">
+              Próximos passos e validação:
             </p>
             <p>
-              Novas contas iniciam com o status <strong className="font-semibold text-slate-900 dark:text-white">Aguardando Aprovação</strong>. O administrador receberá sua solicitação e, assim que liberada, uma notificação de ativação será disparada por e-mail a partir de <strong className="font-mono text-[11px] text-[#1B365D] dark:text-[#D4AF37]">sergiodantastorres@gmail.com</strong>.
+              Novas contas iniciam com o status{" "}
+              <strong className="font-semibold text-slate-900 dark:text-white">
+                Aguardando Aprovação
+              </strong>
+              . O administrador receberá sua solicitação e, assim que liberada, uma notificação de ativação será disparada por e-mail a partir de{" "}
+              <strong className="font-mono text-[11px] text-sky-700 dark:text-sky-300">
+                sergiodantastorres@gmail.com
+              </strong>
+              .
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Caso não visualize o e-mail em sua caixa de entrada após a liberação, verifique também a pasta de Lixo Eletrônico ou Spam.
@@ -124,43 +130,52 @@ export default function CadastroPage() {
 
           <Link
             href="/login"
-            className="w-full min-h-[44px] cursor-pointer inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-[#1B365D] to-[#112240] hover:from-[#152a4a] hover:to-[#0A1528] dark:from-[#2B4C7E] dark:to-[#1B365D] shadow-md transition-all"
+            className="btn-ocean-primary w-full min-h-[44px] cursor-pointer inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold"
           >
             <span>Ir para a Tela de Login</span>
-            <ArrowRight className="w-4 h-4 text-[#D4AF37]" />
+            <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       ) : (
-        /* Formulário de Cadastro */
-        <div className="space-y-6">
-          <div className="space-y-1.5 text-center">
+        <div className="space-y-5">
+          <div className="space-y-2 text-center">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-sky-500/10 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200 border border-sky-500/20">
+              <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
+              Solicitação de Credencial
+            </span>
             <h2 className="font-heading text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
               Solicitar Acesso
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-              Preencha os dados abaixo para solicitar autorização na plataforma de pesquisa de preços
+              Preencha seus dados para liberar o acesso à plataforma
             </p>
           </div>
 
-          {/* Banner de Aviso de Aprovação Prévia Obrigatória */}
-          <div className="p-3.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200/90 dark:border-amber-800/80 text-amber-900 dark:text-amber-200 text-xs space-y-1.5">
+          <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-900 dark:text-amber-200 text-xs space-y-1.5">
             <div className="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-300">
               <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
               <span>Aprovação Prévia Obrigatória</span>
             </div>
             <p className="leading-relaxed text-amber-900/90 dark:text-amber-200/90">
-              Qualquer endereço de e-mail corporativo ou pessoal válido pode ser utilizado. Novas contas são criadas sob o status <strong className="font-semibold text-amber-950 dark:text-white">Aguardando Aprovação</strong> e o e-mail de ativação será enviado por <strong className="font-mono text-[11px] text-amber-950 dark:text-amber-100">sergiodantastorres@gmail.com</strong>.
+              Qualquer endereço de e-mail corporativo ou pessoal válido pode ser utilizado. Novas contas iniciam como{" "}
+              <strong className="font-semibold text-amber-950 dark:text-white">
+                Aguardando Aprovação
+              </strong>{" "}
+              e o e-mail de ativação será enviado por{" "}
+              <strong className="font-mono text-[11px] text-amber-950 dark:text-amber-100">
+                sergiodantastorres@gmail.com
+              </strong>
+              .
             </p>
           </div>
 
-          {/* Alerta de Erro Acessível */}
           {erro && (
             <div
               ref={alertRef}
               role="alert"
               aria-live="polite"
               tabIndex={-1}
-              className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200 flex items-start gap-2.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
+              className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-rose-900 dark:text-rose-200 flex items-start gap-2.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
             >
               <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
               <div className="leading-relaxed">{erro}</div>
@@ -168,11 +183,10 @@ export default function CadastroPage() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Campo Nome Completo */}
             <div className="space-y-1.5">
               <label
                 htmlFor="nome"
-                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
               >
                 Nome Completo
               </label>
@@ -190,16 +204,15 @@ export default function CadastroPage() {
                   value={nome}
                   onChange={(e) => setNome(e.target.value)}
                   placeholder="Nome do Auditor ou Requisitante"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1B365D] dark:focus:ring-[#D4AF37] focus:border-transparent transition-all"
+                  className="input-glass w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm placeholder-slate-400"
                 />
               </div>
             </div>
 
-            {/* Campo E-mail */}
             <div className="space-y-1.5">
               <label
                 htmlFor="email"
-                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
               >
                 E-mail
               </label>
@@ -216,7 +229,7 @@ export default function CadastroPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="seu.email@dominio.com"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1B365D] dark:focus:ring-[#D4AF37] focus:border-transparent transition-all"
+                  className="input-glass w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm placeholder-slate-400"
                 />
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -224,11 +237,10 @@ export default function CadastroPage() {
               </p>
             </div>
 
-            {/* Campo Senha */}
             <div className="space-y-1.5">
               <label
                 htmlFor="senha"
-                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
               >
                 Senha de Acesso
               </label>
@@ -246,13 +258,13 @@ export default function CadastroPage() {
                   value={senha}
                   onChange={(e) => setSenha(e.target.value)}
                   placeholder="Mínimo de 6 caracteres"
-                  className="w-full pl-10 pr-11 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1B365D] dark:focus:ring-[#D4AF37] focus:border-transparent transition-all"
+                  className="input-glass w-full pl-10 pr-11 py-2.5 rounded-xl text-sm placeholder-slate-400"
                 />
                 <button
                   type="button"
                   onClick={() => setMostrarSenha(!mostrarSenha)}
                   aria-label={mostrarSenha ? "Ocultar senha" : "Mostrar senha"}
-                  className="absolute inset-y-0 right-0 w-11 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                  className="absolute inset-y-0 right-0 w-11 flex items-center justify-center text-slate-400 hover:text-sky-600 dark:hover:text-sky-300 transition-colors cursor-pointer"
                 >
                   {mostrarSenha ? (
                     <EyeOff className="w-4 h-4" />
@@ -263,11 +275,10 @@ export default function CadastroPage() {
               </div>
             </div>
 
-            {/* Campo Confirmar Senha */}
             <div className="space-y-1.5">
               <label
                 htmlFor="confirmacaoSenha"
-                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
               >
                 Confirmar Senha
               </label>
@@ -285,39 +296,37 @@ export default function CadastroPage() {
                   value={confirmacaoSenha}
                   onChange={(e) => setConfirmacaoSenha(e.target.value)}
                   placeholder="Repita a senha digitada"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1B365D] dark:focus:ring-[#D4AF37] focus:border-transparent transition-all"
+                  className="input-glass w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm placeholder-slate-400"
                 />
               </div>
             </div>
 
-            {/* Botão de Envio */}
             <button
               type="submit"
               disabled={loading}
-              className="w-full min-h-[44px] cursor-pointer inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-[#1B365D] to-[#112240] hover:from-[#152a4a] hover:to-[#0A1528] dark:from-[#2B4C7E] dark:to-[#1B365D] shadow-md hover:shadow-lg transition-all disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-[#B59410]"
+              className="btn-ocean-primary w-full min-h-[44px] cursor-pointer inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {loading ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin text-[#D4AF37]" />
+                  <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Enviando solicitação...</span>
                 </>
               ) : (
                 <>
-                  <ArrowRight className="w-4 h-4 text-[#D4AF37]" />
                   <span>Solicitar Acesso</span>
+                  <ArrowRight className="w-4 h-4" />
                 </>
               )}
             </button>
           </form>
 
-          {/* Rodapé do Formulário: Retorno para Login */}
-          <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 text-center space-y-2">
+          <div className="pt-4 border-t border-slate-900/10 dark:border-white/10 text-center space-y-2">
             <p className="text-xs text-slate-600 dark:text-slate-400">
               Já possui conta cadastrada?
             </p>
             <Link
               href="/login"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1B365D] hover:text-[#0A1528] dark:text-[#D4AF37] dark:hover:text-[#F3E5AB] transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-200 transition-colors"
             >
               <LogIn className="w-3.5 h-3.5" />
               <span>Entrar no sistema</span>

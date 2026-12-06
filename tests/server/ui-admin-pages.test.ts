@@ -23,18 +23,25 @@ describe("Task 8: Painéis Administrativos (/usuarios e /historico)", () => {
       assert.match(content, /\/api\/auth\/logout/, "deve permitir logout");
     });
 
-    test("deve conter Header Institucional Navy & Brass com navegação e controle de tema", () => {
+    test("deve conter Topbar Unificada Oceano Liquid Glass com navegação e controle de tema", () => {
       const content = fs.readFileSync(usuariosPath, "utf-8");
-      // Cores Navy e Brass
-      assert.match(content, /#0F2442|#1B365D/, "deve conter cores Navy institucional");
-      assert.match(content, /#D4AF37|#B59410/, "deve conter cores Brass/Dourado institucional");
-      // Links de navegação
-      assert.match(content, /href=["']\/["']/, "deve conter link para Pesquisa de Preços (/)");
-      assert.match(content, /href=["']\/usuarios["']/, "deve conter link para Gestão de Usuários (/usuarios)");
-      assert.match(content, /href=["']\/historico["']/, "deve conter link para Histórico de Auditoria (/historico)");
-      // Dark Mode toggle
-      assert.match(content, /pncp_theme/, "deve suportar alternância de tema no localStorage");
-      assert.match(content, /aria-label=["']Alternar tema claro ou escuro["']/, "deve conter botão de tema acessível");
+      const headerContent = fs.readFileSync(
+        path.resolve(process.cwd(), "src/components/HeaderInstitucional.tsx"),
+        "utf-8"
+      );
+      const themeContent = fs.readFileSync(
+        path.resolve(process.cwd(), "src/components/usePncpTheme.ts"),
+        "utf-8"
+      );
+      // Integração com Topbar Unificada e Design System Oceano Liquid Glass
+      assert.match(content, /HeaderInstitucional/, "deve utilizar a Topbar Unificada HeaderInstitucional");
+      assert.match(content, /glass-panel/, "deve utilizar superfícies Liquid Glass");
+      assert.match(themeContent, /pncp_theme/, "deve suportar alternância de tema no localStorage");
+      // Links de navegação e botão de tema acessível na Topbar Unificada
+      assert.match(headerContent, /href=["']\/["']/, "HeaderInstitucional deve conter link para Pesquisa de Preços (/)");
+      assert.match(headerContent, /href=["']\/usuarios["']/, "HeaderInstitucional deve conter link para Gestão de Usuários (/usuarios)");
+      assert.match(headerContent, /href=["']\/historico["']/, "HeaderInstitucional deve conter link para Histórico de Auditoria (/historico)");
+      assert.match(headerContent, /aria-label=["']Alternar tema claro ou escuro["']/, "HeaderInstitucional deve conter botão de tema acessível");
     });
 
     test("deve exibir cards de resumo KPI de usuários", () => {
@@ -99,14 +106,19 @@ describe("Task 8: Painéis Administrativos (/usuarios e /historico)", () => {
       assert.match(content, /\/api\/auth\/logout/, "deve permitir logout");
     });
 
-    test("deve conter Header Institucional com navegação completa", () => {
+    test("deve conter Topbar Unificada Oceano Liquid Glass com navegação completa", () => {
       const content = fs.readFileSync(historicoPath, "utf-8");
-      assert.match(content, /#0F2442|#1B365D/, "deve conter cores Navy");
-      assert.match(content, /#D4AF37|#B59410/, "deve conter cores Brass");
-      assert.match(content, /href=["']\/["']/, "deve conter link para /");
-      assert.match(content, /href=["']\/usuarios["']/, "deve conter link para /usuarios");
-      assert.match(content, /href=["']\/historico["']/, "deve conter link para /historico");
-      assert.match(content, /aria-label=["']Alternar tema claro ou escuro["']/, "deve conter botão de tema acessível");
+      const headerContent = fs.readFileSync(
+        path.resolve(process.cwd(), "src/components/HeaderInstitucional.tsx"),
+        "utf-8"
+      );
+      assert.match(content, /HeaderInstitucional/, "deve utilizar a Topbar Unificada HeaderInstitucional");
+      assert.match(content, /glass-panel/, "deve utilizar superfícies Liquid Glass");
+      assert.match(headerContent, /#0b4a75|#0369a1|#0891b2/, "HeaderInstitucional deve conter paleta Oceano");
+      assert.match(headerContent, /href=["']\/["']/, "HeaderInstitucional deve conter link para /");
+      assert.match(headerContent, /href=["']\/usuarios["']/, "HeaderInstitucional deve conter link para /usuarios");
+      assert.match(headerContent, /href=["']\/historico["']/, "HeaderInstitucional deve conter link para /historico");
+      assert.match(headerContent, /aria-label=["']Alternar tema claro ou escuro["']/, "HeaderInstitucional deve conter botão de tema acessível");
     });
 
     test("deve exibir cards de resumo de auditoria (Total, Sucesso, Usuários Distintos, Acessos)", () => {

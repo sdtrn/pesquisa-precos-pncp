@@ -1,19 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <defs>
-    <linearGradient id="navyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#1B365D" />
-      <stop offset="100%" stop-color="#0F203A" />
+    <linearGradient id="oceanBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#071a2f" />
+      <stop offset="55%" stop-color="#0b4a75" />
+      <stop offset="100%" stop-color="#0891b2" />
     </linearGradient>
-    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#F3E5AB" />
-      <stop offset="50%" stop-color="#D4AF37" />
-      <stop offset="100%" stop-color="#B59410" />
+    <linearGradient id="cyanEdge" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e0f2fe" />
+      <stop offset="50%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#2dd4bf" />
     </linearGradient>
   </defs>
-  <!-- Background Rounded Square -->
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#navyGrad)" stroke="url(#goldGrad)" stroke-width="2.5" />
-  <!-- Shield Outline -->
-  <path d="M32 10 L50 17 V31 C50 43.5 42.2 51.8 32 55 C21.8 51.8 14 43.5 14 31 V17 L32 10 Z" fill="#152C4E" stroke="url(#goldGrad)" stroke-width="2.2" stroke-linejoin="round" />
-  <!-- Checkmark & Price Tag / Audit Symbol -->
-  <path d="M23 32.5 L29.2 38.5 L41.5 24.5" fill="none" stroke="url(#goldGrad)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#oceanBg)" stroke="url(#cyanEdge)" stroke-width="2.2" />
+  <path d="M32 11 L50 18 V31 C50 43.2 42.2 51.4 32 54.6 C21.8 51.4 14 43.2 14 31 V18 L32 11 Z" fill="rgba(7, 26, 47, 0.55)" stroke="url(#cyanEdge)" stroke-width="2.2" stroke-linejoin="round" />
+  <path d="M23 32.5 L29.2 38.5 L41.5 24.5" fill="none" stroke="url(#cyanEdge)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
 </svg>
