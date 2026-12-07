@@ -11,6 +11,7 @@ const hasLocalDeps = Boolean(localAppDataDeps && fs.existsSync(localAppDataDeps)
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  serverExternalPackages: ["unpdf"],
   eslint: {
     ignoreDuringBuilds: true,
   },

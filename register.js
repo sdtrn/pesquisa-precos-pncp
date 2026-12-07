@@ -2,10 +2,17 @@ import { register } from "node:module";
 import { pathToFileURL } from "node:url";
 
 // Custom loader to resolve "@/..." to "./src/..." and mock external export libs
+// Also resolves external packages from %LOCALAPPDATA%/PesquisaPrecosPNCP_Vercel_deps when running on Google Drive
 register(
   `data:text/javascript,
+  import fs from 'node:fs';
   import { pathToFileURL } from 'node:url';
-  import { resolve as pathResolve } from 'node:path';
+  import path, { resolve as pathResolve } from 'node:path';
+
+  const localAppDataDeps = process.env.LOCALAPPDATA
+    ? path.join(process.env.LOCALAPPDATA, 'PesquisaPrecosPNCP_Vercel_deps', 'node_modules')
+    : null;
+  const hasLocalAppDataDeps = Boolean(localAppDataDeps && fs.existsSync(localAppDataDeps));
 
   export async function resolve(specifier, context, nextResolve) {
     if (specifier === 'exceljs') {
@@ -33,7 +40,24 @@ register(
       }
       return nextResolve(pathToFileURL(target).href, context);
     }
-    return nextResolve(specifier, context);
+
+    try {
+      return await nextResolve(specifier, context);
+    } catch (err) {
+      if (
+        hasLocalAppDataDeps &&
+        !specifier.startsWith('.') &&
+        !specifier.startsWith('/') &&
+        !specifier.startsWith('node:') &&
+        !specifier.startsWith('file:')
+      ) {
+        return nextResolve(specifier, {
+          ...context,
+          parentURL: pathToFileURL(path.join(localAppDataDeps, '_resolver.js')).href,
+        });
+      }
+      throw err;
+    }
   }
 
   export async function load(url, context, nextLoad) {

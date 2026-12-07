@@ -61,6 +61,35 @@ export interface RegistroAcessoPncp {
   ocorrido_em: string | Date;
 }
 
+export interface CacheAuditoriaPdfRow {
+  id?: number;
+  chave_compra: string;
+  chave_ata: string;
+  numero_item: string;
+  versao_schema: number;
+  sha256_pdf: string | null;
+  url_documento: string | null;
+  eh_termo_aditivo: boolean;
+  seq_ata_confirmada: string | null;
+  numero_arp_oficial: string | null;
+  numero_pregao_oficial: string | null;
+  fornecedor_cnpj_confirmado: string | null;
+  item_encontrado: boolean;
+  eh_lote_global: boolean;
+  valor_unitario_pdf: number | null;
+  unidade_medida_pdf: string | null;
+  periodicidade_pdf: string | null;
+  meses_periodo: number | null;
+  quantidade_unidades_no_valor: number | null;
+  pagina_evidencia: number | null;
+  trecho_literal: string | null;
+  fonte_auditoria: string;
+  modelo_ia: string | null;
+  confianca: number | null;
+  observacao_auditoria: string | null;
+  auditado_em?: string | Date;
+}
+
 export function hashSenha(senhaPlana: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
   const hash = crypto.scryptSync(senhaPlana, salt, 64).toString("hex");
@@ -218,6 +247,41 @@ export async function inicializarBancoPncp(force = false): Promise<void> {
         detalhes TEXT,
         ocorrido_em TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
+    `);
+
+    // 3b) Tabela de cache permanente de auditoria em PDFs das ARPs (Camada 2 CGM)
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS pncp_auditoria_pdf_cache (
+        id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        chave_compra VARCHAR(80) NOT NULL,
+        chave_ata VARCHAR(100) NOT NULL,
+        numero_item VARCHAR(40) NOT NULL,
+        versao_schema SMALLINT NOT NULL DEFAULT 1,
+        sha256_pdf VARCHAR(64),
+        url_documento TEXT,
+        eh_termo_aditivo BOOLEAN NOT NULL DEFAULT FALSE,
+        seq_ata_confirmada VARCHAR(30),
+        numero_arp_oficial VARCHAR(120),
+        numero_pregao_oficial VARCHAR(120),
+        fornecedor_cnpj_confirmado VARCHAR(30),
+        item_encontrado BOOLEAN NOT NULL DEFAULT FALSE,
+        eh_lote_global BOOLEAN NOT NULL DEFAULT FALSE,
+        valor_unitario_pdf NUMERIC(18, 4),
+        unidade_medida_pdf VARCHAR(80),
+        periodicidade_pdf VARCHAR(40),
+        meses_periodo INT,
+        quantidade_unidades_no_valor INT,
+        pagina_evidencia INT,
+        trecho_literal TEXT,
+        fonte_auditoria VARCHAR(30) NOT NULL,
+        modelo_ia VARCHAR(80),
+        confianca NUMERIC(4, 3),
+        observacao_auditoria TEXT,
+        auditado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (chave_compra, numero_item, versao_schema)
+      );
+      CREATE INDEX IF NOT EXISTS idx_pncp_auditoria_pdf_compra ON pncp_auditoria_pdf_cache (chave_compra);
+      CREATE INDEX IF NOT EXISTS idx_pncp_auditoria_pdf_ata ON pncp_auditoria_pdf_cache (chave_ata);
     `);
 
     // 4) Seed idempotente do Administrador Principal
@@ -586,4 +650,158 @@ export async function listarLogsAcesso(limite = 100): Promise<RegistroAcessoPncp
     [Math.max(1, Math.min(limite, 500))]
   );
   return res.rows.map(mapRowAcesso);
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapRowCacheAuditoria(row: any): CacheAuditoriaPdfRow {
+  return {
+    id: row.id !== undefined ? Number(row.id) : undefined,
+    chave_compra: String(row.chave_compra || ""),
+    chave_ata: String(row.chave_ata || ""),
+    numero_item: String(row.numero_item || ""),
+    versao_schema: Number(row.versao_schema ?? 1),
+    sha256_pdf: row.sha256_pdf ?? null,
+    url_documento: row.url_documento ?? null,
+    eh_termo_aditivo: Boolean(row.eh_termo_aditivo),
+    seq_ata_confirmada: row.seq_ata_confirmada ?? null,
+    numero_arp_oficial: row.numero_arp_oficial ?? null,
+    numero_pregao_oficial: row.numero_pregao_oficial ?? null,
+    fornecedor_cnpj_confirmado: row.fornecedor_cnpj_confirmado ?? null,
+    item_encontrado: Boolean(row.item_encontrado),
+    eh_lote_global: Boolean(row.eh_lote_global),
+    valor_unitario_pdf:
+      row.valor_unitario_pdf !== null && row.valor_unitario_pdf !== undefined
+        ? Number(row.valor_unitario_pdf)
+        : null,
+    unidade_medida_pdf: row.unidade_medida_pdf ?? null,
+    periodicidade_pdf: row.periodicidade_pdf ?? null,
+    meses_periodo:
+      row.meses_periodo !== null && row.meses_periodo !== undefined
+        ? Number(row.meses_periodo)
+        : null,
+    quantidade_unidades_no_valor:
+      row.quantidade_unidades_no_valor !== null &&
+      row.quantidade_unidades_no_valor !== undefined
+        ? Number(row.quantidade_unidades_no_valor)
+        : null,
+    pagina_evidencia:
+      row.pagina_evidencia !== null && row.pagina_evidencia !== undefined
+        ? Number(row.pagina_evidencia)
+        : null,
+    trecho_literal: row.trecho_literal ?? null,
+    fonte_auditoria: String(row.fonte_auditoria || "unpdf_exato"),
+    modelo_ia: row.modelo_ia ?? null,
+    confianca:
+      row.confianca !== null && row.confianca !== undefined
+        ? Number(row.confianca)
+        : null,
+    observacao_auditoria: row.observacao_auditoria ?? null,
+    auditado_em: row.auditado_em,
+  };
+}
+
+export async function buscarCacheAuditoriaPdfLote(
+  chavesCompra: string[],
+  versaoSchema = 1
+): Promise<Map<string, CacheAuditoriaPdfRow>> {
+  const mapa = new Map<string, CacheAuditoriaPdfRow>();
+  const unicas = Array.from(new Set(chavesCompra.filter(Boolean)));
+  if (unicas.length === 0) return mapa;
+
+  await inicializarBancoPncp();
+  const pool = getPool();
+  const res = await pool.query(
+    `
+    SELECT *
+    FROM pncp_auditoria_pdf_cache
+    WHERE chave_compra = ANY($1::varchar[])
+      AND versao_schema = $2;
+    `,
+    [unicas, versaoSchema]
+  );
+
+  for (const row of res.rows) {
+    const mapped = mapRowCacheAuditoria(row);
+    mapa.set(`${mapped.chave_compra}|${mapped.numero_item}`, mapped);
+  }
+  return mapa;
+}
+
+export async function salvarCacheAuditoriaPdf(
+  registro: Omit<CacheAuditoriaPdfRow, "id" | "auditado_em">
+): Promise<void> {
+  await inicializarBancoPncp();
+  const pool = getPool();
+  await pool.query(
+    `
+    INSERT INTO pncp_auditoria_pdf_cache (
+      chave_compra, chave_ata, numero_item, versao_schema,
+      sha256_pdf, url_documento, eh_termo_aditivo,
+      seq_ata_confirmada, numero_arp_oficial, numero_pregao_oficial,
+      fornecedor_cnpj_confirmado, item_encontrado, eh_lote_global,
+      valor_unitario_pdf, unidade_medida_pdf, periodicidade_pdf,
+      meses_periodo, quantidade_unidades_no_valor,
+      pagina_evidencia, trecho_literal, fonte_auditoria,
+      modelo_ia, confianca, observacao_auditoria
+    ) VALUES (
+      $1, $2, $3, $4,
+      $5, $6, $7,
+      $8, $9, $10,
+      $11, $12, $13,
+      $14, $15, $16,
+      $17, $18,
+      $19, $20, $21,
+      $22, $23, $24
+    )
+    ON CONFLICT (chave_compra, numero_item, versao_schema) DO UPDATE SET
+      chave_ata = EXCLUDED.chave_ata,
+      sha256_pdf = EXCLUDED.sha256_pdf,
+      url_documento = EXCLUDED.url_documento,
+      eh_termo_aditivo = EXCLUDED.eh_termo_aditivo,
+      seq_ata_confirmada = EXCLUDED.seq_ata_confirmada,
+      numero_arp_oficial = EXCLUDED.numero_arp_oficial,
+      numero_pregao_oficial = EXCLUDED.numero_pregao_oficial,
+      fornecedor_cnpj_confirmado = EXCLUDED.fornecedor_cnpj_confirmado,
+      item_encontrado = EXCLUDED.item_encontrado,
+      eh_lote_global = EXCLUDED.eh_lote_global,
+      valor_unitario_pdf = EXCLUDED.valor_unitario_pdf,
+      unidade_medida_pdf = EXCLUDED.unidade_medida_pdf,
+      periodicidade_pdf = EXCLUDED.periodicidade_pdf,
+      meses_periodo = EXCLUDED.meses_periodo,
+      quantidade_unidades_no_valor = EXCLUDED.quantidade_unidades_no_valor,
+      pagina_evidencia = EXCLUDED.pagina_evidencia,
+      trecho_literal = EXCLUDED.trecho_literal,
+      fonte_auditoria = EXCLUDED.fonte_auditoria,
+      modelo_ia = EXCLUDED.modelo_ia,
+      confianca = EXCLUDED.confianca,
+      observacao_auditoria = EXCLUDED.observacao_auditoria,
+      auditado_em = NOW();
+    `,
+    [
+      registro.chave_compra,
+      registro.chave_ata,
+      registro.numero_item,
+      registro.versao_schema,
+      registro.sha256_pdf ?? null,
+      registro.url_documento ?? null,
+      Boolean(registro.eh_termo_aditivo),
+      registro.seq_ata_confirmada ?? null,
+      registro.numero_arp_oficial ?? null,
+      registro.numero_pregao_oficial ?? null,
+      registro.fornecedor_cnpj_confirmado ?? null,
+      Boolean(registro.item_encontrado),
+      Boolean(registro.eh_lote_global),
+      registro.valor_unitario_pdf ?? null,
+      registro.unidade_medida_pdf ?? null,
+      registro.periodicidade_pdf ?? null,
+      registro.meses_periodo ?? null,
+      registro.quantidade_unidades_no_valor ?? null,
+      registro.pagina_evidencia ?? null,
+      registro.trecho_literal ?? null,
+      registro.fonte_auditoria,
+      registro.modelo_ia ?? null,
+      registro.confianca ?? null,
+      registro.observacao_auditoria ?? null,
+    ]
+  );
 }

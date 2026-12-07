@@ -684,7 +684,7 @@ export async function gerarPlanilhaXlsx(
   const ws2 = wb.addWorksheet("Memoria_de_Pesquisa");
   const largurasAba2 = [
     18, 52, 20, 24, 16, 16, 34, 30, 34, 18, 26, 20, 22, 16, 28, 20, 42, 42, 48,
-    14, 44, 24, 22, 26, 18, 34, 28,
+    14, 44, 24, 22, 26, 18, 34, 28, 24, 20, 48,
   ];
   ws2.columns = largurasAba2.map((w) => ({ width: w }));
 
@@ -720,6 +720,9 @@ export async function gerarPlanilhaXlsx(
     "Status filtrado",
     "Período aplicado",
     "Termos usados na busca",
+    "Status Validação CGM",
+    "Valor API PNCP (R$)",
+    "Evidência / Página PDF",
   ];
   const rHead2 = ws2.addRow(headersAba2);
   rHead2.height = 28;
@@ -741,6 +744,23 @@ export async function gerarPlanilhaXlsx(
         ? ev.termosAditivos.map((t) => `${t.rotulo}: ${t.url}`).join(" | ")
         : "Sem termos aditivos";
     const primeiroLinkAditivo = ev.termosAditivos[0]?.url || "";
+
+    const statusCgmTxt = sanitizarCelulaExcel(
+      item.status_validacao_cgm || "confirmado_api"
+    );
+    const valApiTxt =
+      item.valor_api_pncp !== undefined
+        ? Number(item.valor_api_pncp)
+        : Number(item.valor_original ?? item.valor_unitario ?? 0);
+    const evPdfTxt = sanitizarCelulaExcel(
+      [
+        item.evidencia_pdf?.fonte ? `Fonte: ${item.evidencia_pdf.fonte}` : "",
+        item.evidencia_pdf?.pagina ? `Pág. ${item.evidencia_pdf.pagina}` : "",
+        item.evidencia_pdf?.justificativa_manual || item.evidencia_pdf?.trecho || "",
+      ]
+        .filter(Boolean)
+        .join(" | ") || "-"
+    );
 
     const r = ws2.addRow([
       foiSelecionado,
@@ -770,6 +790,9 @@ export async function gerarPlanilhaXlsx(
       sanitizarCelulaExcel(item.status_escolhido),
       sanitizarCelulaExcel(item.periodo_aplicado),
       sanitizarCelulaExcel(item.termos_usados),
+      statusCgmTxt,
+      valApiTxt,
+      evPdfTxt,
     ]);
     r.height = 36;
 

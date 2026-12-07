@@ -27,8 +27,11 @@ import {
   OPCOES_CRITERIO,
   MODO_NORMALIZACAO_AUTO,
   OPCOES_MODO_NORMALIZACAO,
+  BASE_COMPARACAO_MENSAL,
+  OPCOES_BASE_COMPARACAO,
 } from "@/data/constants";
 import type {
+  BaseComparacaoPreco,
   CriterioClassificacao,
   ModoNormalizacaoPreco,
 } from "@/lib/domain/types";
@@ -54,6 +57,8 @@ interface SearchParametersFormProps {
   onChangeCriterioClassificacao?: (val: CriterioClassificacao) => void;
   modoNormalizacao?: ModoNormalizacaoPreco;
   onChangeModoNormalizacao?: (modo: ModoNormalizacaoPreco) => void;
+  baseComparacao?: BaseComparacaoPreco;
+  onChangeBaseComparacao?: (base: BaseComparacaoPreco) => void;
   statusArp: string;
   onChangeStatusArp: (val: string) => void;
   tipoData: string;
@@ -78,6 +83,8 @@ export function SearchParametersForm({
   onChangeCriterioClassificacao,
   modoNormalizacao = MODO_NORMALIZACAO_AUTO,
   onChangeModoNormalizacao,
+  baseComparacao = BASE_COMPARACAO_MENSAL,
+  onChangeBaseComparacao,
   statusArp,
   onChangeStatusArp,
   tipoData,
@@ -363,6 +370,47 @@ export function SearchParametersForm({
             );
           })}
         </div>
+
+        {/* Base de Comparação (Mensal, Anual ou Unitário Bruto) */}
+        {criterioClassificacao !== CRITERIO_MAIOR_DESCONTO &&
+          modoNormalizacao !== "desativado" && (
+            <div className="mt-3 pt-3 border-t border-slate-900/[0.06] dark:border-white/[0.07]">
+              <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                Base Temporal de Comparação (Rigor CGM):
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {OPCOES_BASE_COMPARACAO.map((bOpt) => {
+                  const isBaseSel = baseComparacao === bOpt.id;
+                  return (
+                    <button
+                      key={bOpt.id}
+                      type="button"
+                      onClick={() => onChangeBaseComparacao?.(bOpt.id)}
+                      disabled={isSearching}
+                      className={`px-3 py-2 rounded-xl border text-left transition-all ${
+                        isBaseSel
+                          ? "bg-white/95 dark:bg-cyan-500/10 border-cyan-600 dark:border-cyan-400 ring-1 ring-cyan-500/30"
+                          : "bg-white/40 dark:bg-white/[0.02] border-slate-900/[0.07] dark:border-white/[0.07] text-slate-600 dark:text-slate-400 hover:border-cyan-500/35"
+                      }`}
+                    >
+                      <div
+                        className={`text-[11px] font-bold ${
+                          isBaseSel
+                            ? "text-slate-900 dark:text-white"
+                            : "text-slate-700 dark:text-slate-300"
+                        }`}
+                      >
+                        {bOpt.nome}
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight mt-0.5">
+                        {bOpt.descricaoCurta}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
       </div>
 
       {/* Filters Grid: Status, Date Mode, Start Date, End Date */}

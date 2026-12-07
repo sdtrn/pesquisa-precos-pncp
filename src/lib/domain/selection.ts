@@ -3,9 +3,7 @@ import type { CriterioClassificacao, ItemCandidato, NivelAderencia } from "@/lib
 
 /**
  * Retorna os itens classificados e ordenados (por padrão sem limite de quantidade,
- * retornando todos os preços unitários ou taxas de desconto encontrados; aceita `limite`
- * finito opcional para recortes específicos), permitindo múltiplos itens homologados
- * de uma mesma ARP com diferentes lotes/itens/fornecedores.
+ * excluindo itens em Quarentena CGM a menos que `incluirQuarentena = true`).
  * Deduplica apenas itens idênticos pelo conjunto (CNPJ, ARP, Número do Item/Lote).
  * Quando o critério é 'menor_preco', ordena de forma crescente pelo menor valor unitário normalizado.
  * Quando o critério é 'maior_desconto', ordena de forma decrescente pela maior taxa.
@@ -14,13 +12,16 @@ export function selecionarTodosItensOrdenados(
   itensCandidatos: ItemCandidato[],
   incluirRevisaoB = false,
   limite = TOP_N_ITENS_JANELA,
-  criterioClassificacao?: CriterioClassificacao
+  criterioClassificacao?: CriterioClassificacao,
+  incluirQuarentena = false
 ): ItemCandidato[] {
   const permitidos = new Set<NivelAderencia>(
     incluirRevisaoB ? ["A", "B"] : ["A"]
   );
-  const filtrados = itensCandidatos.filter((it) =>
-    permitidos.has(it.aderencia)
+  const filtrados = itensCandidatos.filter(
+    (it) =>
+      permitidos.has(it.aderencia) &&
+      (incluirQuarentena || it.quarentena !== true)
   );
 
   const ehDesconto = criterioClassificacao === "maior_desconto";
@@ -44,6 +45,21 @@ export function selecionarTodosItensOrdenados(
   return typeof limite === "number" && Number.isFinite(limite)
     ? unicos.slice(0, limite)
     : unicos;
+}
+
+/**
+ * Retorna os itens isolados em Quarentena CGM para revisão ou auditoria em PDF.
+ */
+export function selecionarItensQuarentena(
+  itensCandidatos: ItemCandidato[],
+  incluirRevisaoB = true
+): ItemCandidato[] {
+  const permitidos = new Set<NivelAderencia>(
+    incluirRevisaoB ? ["A", "B"] : ["A"]
+  );
+  return itensCandidatos.filter(
+    (it) => permitidos.has(it.aderencia) && it.quarentena === true
+  );
 }
 
 /** Aliases mantidos para retrocompatibilidade com testes e importações existentes. */

@@ -4,6 +4,49 @@ export type CriterioClassificacao = "menor_preco" | "maior_desconto";
 
 export type ModoNormalizacaoPreco = "auto" | "posto_mes" | "veiculo_mes" | "desativado";
 
+export type BaseComparacaoPreco = "mensal" | "anual" | "bruto";
+
+export type StatusValidacaoCgm =
+  | "verificado_pdf"
+  | "corrigido_pdf"
+  | "confirmado_api"
+  | "validado_manual"
+  | "pendente_pdf"
+  | "quarentena";
+
+export type TipoRiscoAuditoria =
+  | "multi_arp"
+  | "lote_global"
+  | "unidade_ambigua"
+  | "periodicidade_incompativel"
+  | "aditivo_presente"
+  | "divergencia_api_pdf"
+  | "sem_pdf";
+
+export interface EvidenciaAuditoriaPdf {
+  fonte: "unpdf_exato" | "gemini_fast" | "gemini_pro" | "modulo_arp" | "manual";
+  modelo?: string;
+  pagina?: number;
+  trecho?: string;
+  url_documento?: string;
+  eh_termo_aditivo?: boolean;
+  confianca?: number;
+  auditado_em?: string;
+  justificativa_manual?: string;
+  auditor_nome?: string;
+}
+
+export interface AtaCandidataCompra {
+  seq_ata: string;
+  numero_arp: string;
+  numero_controle_pncp: string;
+  link_ata_pncp: string;
+  data_assinatura: string;
+  vigencia_ata: string;
+  situacao_ata: string;
+  arquivos_arp?: ArquivoArp[];
+}
+
 export interface RequisitoMinimo {
   Atributo: string;
   Operador: OperadorRequisito | string;
@@ -77,6 +120,20 @@ export interface ItemCandidato {
   periodo_aplicado: string;
   termos_usados: string;
   eh_item_sintetico_ata?: boolean;
+  numero_arp_oficial?: string;
+  numero_compra_oficial?: string;
+  valor_api_pncp?: number;
+  valor_pdf_arp?: number;
+  divergencia_api_pdf?: boolean;
+  status_validacao_cgm?: StatusValidacaoCgm;
+  quarentena?: boolean;
+  motivo_quarentena?: string;
+  risco_auditoria?: TipoRiscoAuditoria[];
+  vinculo_arp_confirmado?: boolean;
+  total_atas_na_compra?: number;
+  atas_candidatas_compra?: AtaCandidataCompra[];
+  evidencia_pdf?: EvidenciaAuditoriaPdf;
+  periodicidade_detectada?: string;
 }
 
 export interface RegistroDescartado {
@@ -112,6 +169,7 @@ export interface ParametrosPipeline {
   escopoOrgaos: string;
   criterioClassificacao?: CriterioClassificacao;
   modoNormalizacao?: ModoNormalizacaoPreco;
+  baseComparacao?: BaseComparacaoPreco;
   statusAta: string;
   tipoDataPeriodo: string;
   dataInicial?: string | null;
@@ -128,6 +186,7 @@ export interface ResultadoPesquisa {
   criterio_classificacao?: CriterioClassificacao;
   modo_normalizacao_escolhido?: ModoNormalizacaoPreco;
   modo_normalizacao_aplicado?: ModoNormalizacaoPreco;
+  base_comparacao_aplicada?: BaseComparacaoPreco;
   unidade_referencia_padrao?: string;
   uf_selecionada?: string | null;
   regiao_selecionada?: string | null;

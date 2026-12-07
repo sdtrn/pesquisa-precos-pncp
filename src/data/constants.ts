@@ -119,7 +119,7 @@ export const UFS_BRASIL: Array<{ sigla: string; nome: string }> = [
 ];
 
 // Critérios de Julgamento / Classificação de ARPs
-import type { CriterioClassificacao, ModoNormalizacaoPreco } from "@/lib/domain/types";
+import type { BaseComparacaoPreco, CriterioClassificacao, ModoNormalizacaoPreco } from "@/lib/domain/types";
 
 export const CRITERIO_MENOR_PRECO: CriterioClassificacao = "menor_preco";
 export const CRITERIO_MAIOR_DESCONTO: CriterioClassificacao = "maior_desconto";
@@ -149,6 +149,40 @@ export const MODO_NORMALIZACAO_AUTO: ModoNormalizacaoPreco = "auto";
 export const MODO_NORMALIZACAO_POSTO: ModoNormalizacaoPreco = "posto_mes";
 export const MODO_NORMALIZACAO_VEICULO: ModoNormalizacaoPreco = "veiculo_mes";
 export const MODO_NORMALIZACAO_DESATIVADO: ModoNormalizacaoPreco = "desativado";
+
+export const BASE_COMPARACAO_MENSAL: BaseComparacaoPreco = "mensal";
+export const BASE_COMPARACAO_ANUAL: BaseComparacaoPreco = "anual";
+export const BASE_COMPARACAO_BRUTO: BaseComparacaoPreco = "bruto";
+
+export const OPCOES_BASE_COMPARACAO: Array<{
+  id: BaseComparacaoPreco;
+  nome: string;
+  descricaoCurta: string;
+}> = [
+  {
+    id: BASE_COMPARACAO_MENSAL,
+    nome: "Mensal (R$/mês)",
+    descricaoCurta: "Converte e compara valores na base unitária mensal (padrão para locação e postos contínuos).",
+  },
+  {
+    id: BASE_COMPARACAO_ANUAL,
+    nome: "Anual (R$/ano)",
+    descricaoCurta: "Padroniza itens mensais e anuais para comparação de custo unitário anual (12 meses).",
+  },
+  {
+    id: BASE_COMPARACAO_BRUTO,
+    nome: "Unitário Bruto da ARP",
+    descricaoCurta: "Preserva o valor unitário nominal registrado na ARP sem conversão temporal.",
+  },
+];
+
+// Parâmetros de Auditoria CGM / Camada 2 (PDF)
+export const AUDIT_TOP_N_AUTO = 20;
+export const AUDIT_RISK_TOP_AUTO = 10;
+export const AUDIT_PDF_CONCURRENCY = 5;
+export const AUDIT_PDF_TIMEOUT_MS = 8000;
+export const AUDIT_PDF_MAX_BYTES = 15 * 1024 * 1024;
+export const AUDIT_SCHEMA_VERSION = 1;
 
 export interface OpcaoModoNormalizacao {
   id: ModoNormalizacaoPreco;

@@ -113,7 +113,8 @@ export class PNCPClient {
     url: string,
     params?: Record<string, string | number | undefined>,
     usarCacheNestaChamada = true,
-    ignorar404 = false
+    ignorar404 = false,
+    options?: { timeoutMs?: number; maxRetries?: number }
   ): Promise<unknown> {
     const cacheKey = PNCPClient.gerarCacheKey(url, params);
     if (this.usarCache && usarCacheNestaChamada) {
@@ -140,8 +141,10 @@ export class PNCPClient {
     }
     const fullUrl = urlObj.toString();
 
-    const timeoutEfetivo = isDadosAbertos ? DADOS_ABERTOS_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
-    const maxRetriesEfetivo = isDadosAbertos ? 0 : MAX_RETRIES;
+    const timeoutEfetivo =
+      options?.timeoutMs ?? (isDadosAbertos ? DADOS_ABERTOS_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
+    const maxRetriesEfetivo =
+      options?.maxRetries ?? (isDadosAbertos ? 0 : MAX_RETRIES);
 
     let ultimoErro: unknown = null;
     for (let tentativa = 1; tentativa <= maxRetriesEfetivo + 1; tentativa++) {
@@ -662,7 +665,10 @@ export class PNCPClient {
     seqCompra: string
   ): Promise<Record<string, unknown> | null> {
     const url = `${PNCP_CONSULTA_V1_BASE}/orgaos/${cnpj}/compras/${ano}/${seqCompra}`;
-    const dados = await this.getJson(url, undefined, true, true);
+    const dados = await this.getJson(url, undefined, true, true, {
+      timeoutMs: 3000,
+      maxRetries: 0,
+    });
     return dados && typeof dados === "object" && !Array.isArray(dados)
       ? (dados as Record<string, unknown>)
       : null;
@@ -782,13 +788,6 @@ export class PNCPClient {
             _resultadoHomologado: resObj ? [resObj] : null,
           };
 
-          if (resObj && numItem > 0) {
-            GLOBAL_RESULTADOS_HOMOLOGADOS_CACHE.set(
-              `${chaveCompra}|${numItem}`,
-              [resObj]
-            );
-          }
-
           itensMapeados.push(itemFormatado);
         }
 
@@ -892,10 +891,13 @@ export class PNCPClient {
                 ...r,
                 numeroItem: Number(nItem),
                 valorUnitarioHomologado: r.valorUnitarioHomologado,
+                valorTotalHomologado: r.valorTotalHomologado,
                 quantidadeHomologada: r.quantidadeHomologada,
                 nomeRazaoSocialFornecedor: r.nomeRazaoSocialFornecedor ?? "",
                 niFornecedor: r.niFornecedor ?? "",
                 percentualDesconto: r.percentualDesconto ?? 0,
+                ordemClassificacaoSrp: r.ordemClassificacaoSrp ?? null,
+                reservaRemanescente: r.reservaRemanescente ?? null,
                 situacaoCompraItemResultadoId: r.situacaoCompraItemResultadoId ?? 1,
                 situacaoCompraItemResultadoNome:
                   r.situacaoCompraItemResultadoNome ?? "Informado",
@@ -1039,6 +1041,162 @@ export class PNCPClient {
     );
   }
 
+  async preCarregarDetalhesCompras(
+    comprasUnicas: Array<[string, string, string]>,
+    concurrency = 10
+  ): Promise<Map<string, Record<string, unknown> | null>> {
+    const mapa = new Map<string, Record<string, unknown> | null>();
+    if (comprasUnicas.length === 0) return mapa;
+
+    await runWithConcurrency(
+      comprasUnicas,
+      Math.max(1, concurrency),
+      async ([c, a, sc]) => {
+        const chave = `${c}|${a}|${sc}`;
+        try {
+          const det = await this.obterDetalheCompra(c, a, sc);
+          mapa.set(chave, det);
+        } catch {
+          mapa.set(chave, null);
+        }
+      }
+    );
+    return mapa;
+  }
+
+  async obterTodasAtasCompra(
+    cnpj: string,
+    ano: string,
+    seqCompra: string
+  ): Promise<Record<string, unknown>[]> {
+    const cnpjLimpo = String(cnpj || "").replace(/\D/g, "").trim();
+    const anoLimpo = String(ano || "").replace(/\D/g, "").trim();
+    const seqLimpo = String(seqCompra || "").replace(/\D/g, "").replace(/^0+/, "") || "0";
+    if (!cnpjLimpo || !anoLimpo || !seqLimpo || seqLimpo === "0") {
+      return [];
+    }
+    if (isCircuitBreakerApiV1Open()) {
+      return [];
+    }
+    try {
+      const url = `${PNCP_API_V1_BASE}/orgaos/${cnpjLimpo}/compras/${anoLimpo}/${seqLimpo}/atas`;
+      const dados = await this.getJson(url, undefined, this.usarCache, true);
+      if (Array.isArray(dados)) {
+        return dados as Record<string, unknown>[];
+      }
+      if (dados && typeof dados === "object") {
+        const obj = dados as Record<string, unknown>;
+        if (Array.isArray(obj.data)) {
+          return obj.data as Record<string, unknown>[];
+        }
+      }
+      return [];
+    } catch {
+      return [];
+    }
+  }
+
+  async preCarregarTodasAtasCompras(
+    comprasUnicas: Array<[string, string, string]>
+  ): Promise<Map<string, Record<string, unknown>[]>> {
+    const mapa = new Map<string, Record<string, unknown>[]>();
+    if (comprasUnicas.length === 0) return mapa;
+
+    await runWithConcurrency(
+      comprasUnicas,
+      MAX_PARALLEL_WORKERS,
+      async ([c, a, sc]) => {
+        const chave = `${c}|${a}|${sc}`;
+        try {
+          const atas = await this.obterTodasAtasCompra(c, a, sc);
+          mapa.set(chave, atas);
+        } catch {
+          mapa.set(chave, []);
+        }
+      }
+    );
+    return mapa;
+  }
+
+  async consultarItensModuloArp(options: {
+    codigoUnidadeGerenciadora: string;
+    numeroCompra: string;
+    anoCompra?: string;
+  }): Promise<
+    Array<{
+      numeroControlePncpAta: string;
+      numeroAtaRegistroPreco: string;
+      numeroItem: string;
+      niFornecedor: string;
+      nomeRazaoSocialFornecedor: string;
+      valorUnitario: number;
+      valorTotal: number;
+      quantidadeHomologadaVencedor: number;
+      classificacaoFornecedor: string;
+    }>
+  > {
+    const uasg = String(options.codigoUnidadeGerenciadora || "").trim();
+    const numCompra = String(options.numeroCompra || "").replace(/\D/g, "").trim();
+    if (!uasg || !numCompra) return [];
+
+    try {
+      const url = `${DADOS_ABERTOS_BASE}/modulo-arp/2_consultarARPItem`;
+      const resp = (await this.getJson(
+        url,
+        {
+          pagina: 1,
+          tamanhoPagina: 500,
+          codigoUnidadeGerenciadora: uasg,
+          numeroCompra: numCompra,
+        },
+        this.usarCache,
+        true,
+        { timeoutMs: 2500, maxRetries: 0 }
+      )) as Record<string, unknown> | null;
+
+      if (!resp || typeof resp !== "object" || !Array.isArray(resp.resultado)) {
+        return [];
+      }
+
+      const anoAlvo = String(options.anoCompra || "").trim();
+      const saida: Array<{
+        numeroControlePncpAta: string;
+        numeroAtaRegistroPreco: string;
+        numeroItem: string;
+        niFornecedor: string;
+        nomeRazaoSocialFornecedor: string;
+        valorUnitario: number;
+        valorTotal: number;
+        quantidadeHomologadaVencedor: number;
+        classificacaoFornecedor: string;
+      }> = [];
+
+      for (const r of resp.resultado as Record<string, unknown>[]) {
+        if (r.itemExcluido === true) continue;
+        if (anoAlvo && r.anoCompra && String(r.anoCompra).trim() !== anoAlvo) continue;
+        const numItemNorm =
+          String(r.numeroItem ?? "").trim().replace(/^0+/, "") || "0";
+        const valUnit = Number(r.valorUnitario ?? 0);
+        if (!numItemNorm || numItemNorm === "0") continue;
+
+        saida.push({
+          numeroControlePncpAta: String(r.numeroControlePncpAta ?? "").trim(),
+          numeroAtaRegistroPreco: String(r.numeroAtaRegistroPreco ?? "").trim(),
+          numeroItem: numItemNorm,
+          niFornecedor: String(r.niFornecedor ?? "").replace(/\D/g, "").trim(),
+          nomeRazaoSocialFornecedor: String(r.nomeRazaoSocialFornecedor ?? "").trim(),
+          valorUnitario: Number.isFinite(valUnit) ? valUnit : 0,
+          valorTotal: Number(r.valorTotal ?? 0) || 0,
+          quantidadeHomologadaVencedor: Number(r.quantidadeHomologadaVencedor ?? 0) || 0,
+          classificacaoFornecedor: String(r.classificacaoFornecedor ?? "").trim(),
+        });
+      }
+      return saida;
+    } catch {
+      return [];
+    }
+  }
+
   async preCarregarDetalhesAtas(
     atasUnicas: Array<[string, string, string, string]>
   ): Promise<Map<string, Record<string, unknown> | null>> {
@@ -1140,6 +1298,63 @@ export class PNCPClient {
         );
       }
     });
+  }
+
+  /**
+   * Executa em um único pool de concorrência controlada a busca de preços homologados
+   * dos itens candidatos e a lista completa de ARPs por compra (/atas).
+   */
+  async preCarregarResultadosEAtasCompra(
+    itensParaResultado: Array<[string, string, string, string]>,
+    comprasUnicas: Array<[string, string, string]>,
+    progressoCb?: (msg: string, frac: number) => void
+  ): Promise<Map<string, Record<string, unknown>[]>> {
+    const mapaTodasAtasCompra = new Map<string, Record<string, unknown>[]>();
+    const tarefas: Array<() => Promise<void>> = [
+      ...itensParaResultado.map(
+        ([c, a, sc, numI]) =>
+          async () => {
+            try {
+              await this.obterResultadosItem(c, a, sc, numI);
+            } catch {
+              // Ignora
+            }
+          }
+      ),
+      ...comprasUnicas.map(
+        ([c, a, sc]) =>
+          async () => {
+            const chave = `${c}|${a}|${sc}`;
+            try {
+              const atas = await this.obterTodasAtasCompra(c, a, sc);
+              mapaTodasAtasCompra.set(chave, atas);
+            } catch {
+              mapaTodasAtasCompra.set(chave, []);
+            }
+          }
+      ),
+    ];
+
+    const tarefasTotal = tarefas.length;
+    if (tarefasTotal === 0) return mapaTodasAtasCompra;
+    let concluidos = 0;
+
+    await runWithConcurrency(tarefas, MAX_PARALLEL_WORKERS, async (fn) => {
+      await fn();
+      concluidos++;
+      if (
+        progressoCb &&
+        (concluidos % 5 === 0 || concluidos === tarefasTotal)
+      ) {
+        const frac = 0.7 + 0.22 * (concluidos / Math.max(1, tarefasTotal));
+        progressoCb(
+          `Obtendo preços homologados e atas das compras compatíveis (${concluidos}/${tarefasTotal})...`,
+          Math.min(0.92, frac)
+        );
+      }
+    });
+
+    return mapaTodasAtasCompra;
   }
 
   /**

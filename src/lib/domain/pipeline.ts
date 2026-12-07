@@ -1,4 +1,8 @@
 import {
+  AUDIT_RISK_TOP_AUTO,
+  BASE_COMPARACAO_ANUAL,
+  BASE_COMPARACAO_BRUTO,
+  BASE_COMPARACAO_MENSAL,
   ESCOPO_PE_RECIFE,
   ESCOPO_POR_ESTADO,
   ESCOPO_POR_REGIAO,
@@ -27,8 +31,19 @@ import {
   calcularPrecoNormalizado,
   detectarModoNormalizacaoSugerido,
 } from "@/lib/domain/normalizador-precos";
-import { selecionarTodosItensOrdenados } from "@/lib/domain/selection";
-import type { ArquivoArp, ConferenciaStatusApi } from "@/lib/domain/types";
+import {
+  selecionarItensQuarentena,
+  selecionarTodosItensOrdenados,
+} from "@/lib/domain/selection";
+import type {
+  ArquivoArp,
+  AtaCandidataCompra,
+  BaseComparacaoPreco,
+  ConferenciaStatusApi,
+  EvidenciaAuditoriaPdf,
+  StatusValidacaoCgm,
+  TipoRiscoAuditoria,
+} from "@/lib/domain/types";
 import { PNCPClient } from "@/lib/domain/pncp-client";
 import {
   agoraRecifeFormatado,
@@ -136,11 +151,16 @@ export function normalizarPossibilidadeAdesao(
   return "Não informado";
 }
 
-export function montarIdentificacaoArpLicitacao(
+export function extrairIdentificacaoOficialArpLicitacao(
   ataSearch: Record<string, unknown>,
   detAta?: Record<string, unknown> | null,
   detCompra?: Record<string, unknown> | null
-): [string, string] {
+): {
+  textoFinal: string;
+  idUnicoAta: string;
+  numeroArpOficial: string;
+  numeroCompraOficial: string;
+} {
   let numArp = "";
   let anoArp = "";
   if (detAta) {
@@ -189,25 +209,120 @@ export function montarIdentificacaoArpLicitacao(
     numCompra = String(ataSearch.numero_sequencial_compra_ata || "").trim();
   }
 
-  let textoFinal: string;
+  let licLabel = "";
   if (modalidade && numCompra) {
-    const licLabel =
+    licLabel =
       numCompra.includes("/") || !anoCompra
         ? `${modalidade} nº ${numCompra}`
         : `${modalidade} nº ${numCompra}/${anoCompra}`;
-    textoFinal = `${arpLabel} — ${licLabel}`;
   } else if (modalidade) {
-    textoFinal = `${arpLabel} — ${modalidade}`;
-  } else {
-    textoFinal = arpLabel;
+    licLabel = modalidade;
   }
+
+  const textoFinal = licLabel ? `${arpLabel} — ${licLabel}` : arpLabel;
 
   const idUnicoAta =
     String(ataSearch.numero_controle_pncp || "").trim() ||
     String(detAta?.numeroControlePNCP || "").trim() ||
     arpLabel;
 
-  return [textoFinal, idUnicoAta];
+  return {
+    textoFinal,
+    idUnicoAta,
+    numeroArpOficial: arpLabel.replace(/^ARP\s+n[º°]\s*/i, "").trim(),
+    numeroCompraOficial: licLabel,
+  };
+}
+
+export function montarIdentificacaoArpLicitacao(
+  ataSearch: Record<string, unknown>,
+  detAta?: Record<string, unknown> | null,
+  detCompra?: Record<string, unknown> | null
+): [string, string] {
+  const res = extrairIdentificacaoOficialArpLicitacao(ataSearch, detAta, detCompra);
+  return [res.textoFinal, res.idUnicoAta];
+}
+
+export function selecionarMelhorResultadoHomologado(
+  resultados: Record<string, unknown>[],
+  ehDesconto: boolean
+): {
+  melhorRes: Record<string, unknown> | null;
+  menorValRes: number | null;
+  motivoFalha: string;
+} {
+  let motivoFalha = ehDesconto
+    ? "item sem resultado homologado ativo no PNCP"
+    : "preço unitário homologado ausente ou <= 0 (R5)";
+
+  const ativos: Array<{
+    r: Record<string, unknown>;
+    valNum: number;
+    reservaRank: number;
+    ordemRank: number;
+  }> = [];
+
+  for (const r of resultados) {
+    const sitResNome = String(r.situacaoCompraItemResultadoNome || "").toLowerCase();
+    if (
+      r.dataCancelamento ||
+      r.itemExcluido === true ||
+      sitResNome.startsWith("cancel") ||
+      sitResNome.includes("anulad") ||
+      sitResNome.includes("desclass") ||
+      sitResNome.includes("revog")
+    ) {
+      motivoFalha = "resultado homologado cancelado no PNCP";
+      continue;
+    }
+
+    const resRem = r.reservaRemanescente as Record<string, unknown> | null | undefined;
+    const reservaCod =
+      resRem && typeof resRem === "object" && resRem.codigo !== undefined
+        ? Number(resRem.codigo)
+        : 1;
+    const reservaRank = Number.isFinite(reservaCod) && reservaCod > 1 ? 1 : 0;
+
+    const ordemRaw = Number(r.ordemClassificacaoSrp ?? r.classificacaoFornecedor ?? 1);
+    const ordemRank = Number.isFinite(ordemRaw) && ordemRaw > 0 ? ordemRaw : 999;
+
+    if (ehDesconto) {
+      ativos.push({
+        r,
+        valNum: Number(r.percentualDesconto || 0),
+        reservaRank,
+        ordemRank,
+      });
+    } else {
+      const valNum = Number(r.valorUnitarioHomologado);
+      if (!Number.isFinite(valNum) || valNum <= 0) {
+        continue;
+      }
+      ativos.push({
+        r,
+        valNum,
+        reservaRank,
+        ordemRank,
+      });
+    }
+  }
+
+  if (ativos.length === 0) {
+    return { melhorRes: null, menorValRes: null, motivoFalha };
+  }
+
+  ativos.sort((a, b) => {
+    if (a.reservaRank !== b.reservaRank) return a.reservaRank - b.reservaRank;
+    if (a.ordemRank !== b.ordemRank) return a.ordemRank - b.ordemRank;
+    return ehDesconto ? b.valNum - a.valNum : a.valNum - b.valNum;
+  });
+
+  const vencedor = ativos[0];
+  return {
+    melhorRes: vencedor.r,
+    menorValRes: ehDesconto ? null : vencedor.valNum,
+    motivoFalha,
+  };
 }
 
 interface AtaAprovadaTriagem {
@@ -333,6 +448,12 @@ export async function executarPipelinePesquisa(
     !params.modoNormalizacao || params.modoNormalizacao === "auto"
       ? detectarModoNormalizacaoSugerido(params.descricaoObjeto || "")
       : params.modoNormalizacao;
+
+  const baseComparacaoEfetiva: BaseComparacaoPreco =
+    params.baseComparacao ??
+    (modoNormalizacaoEfetivo === "desativado"
+      ? BASE_COMPARACAO_BRUTO
+      : BASE_COMPARACAO_MENSAL);
 
   const dtIni = params.dataInicial?.trim() || null;
   const dtFim = params.dataFinal?.trim() || null;
@@ -864,9 +985,7 @@ export async function executarPipelinePesquisa(
 
   // 4. Triagem de aderência textual em memória para identificar quais itens (A ou B) precisam de /resultados
   const itensParaResultadoParalelo: Array<[string, string, string, string]> = [];
-  const atasParaDetalheParalelo: Array<[string, string, string, string]> = [];
   const itensResVistos = new Set<string>();
-  const atasDetVistas = new Set<string>();
   const cacheAderenciaPorCompraItem = new Map<string, ResultadoAderencia>();
   const itensBPermitidosPorCompra = new Map<string, Set<string>>();
   const comprasComCandidato = new Set<string>();
@@ -974,34 +1093,33 @@ export async function executarPipelinePesquisa(
         comprasComCandidato.add(chaveCompra);
       }
     }
-
-    const precisaDetalheAta =
-      ctx.detAtaPre === null &&
-      (ctx.dtAssS === null || ctx.dtFimVigS === null);
-    if (comprasComCandidato.has(chaveCompra) && precisaDetalheAta) {
-      const chaveAtaDet = `${cnpj}|${anoC}|${seqCompra}|${seqAta}`;
-      if (!atasDetVistas.has(chaveAtaDet)) {
-        atasDetVistas.add(chaveAtaDet);
-        atasParaDetalheParalelo.push([cnpj, anoC, seqCompra, seqAta]);
-      }
-    }
   }
 
-  // 4.1 Busca em paralelo todos os resultados homologados e detalhes de atas
-  if (
-    itensParaResultadoParalelo.length > 0 ||
-    atasParaDetalheParalelo.length > 0
-  ) {
-    await client.preCarregarResultadosEDetalhes(
-      itensParaResultadoParalelo,
-      atasParaDetalheParalelo,
-      (msg, frac) =>
-        progressoCb?.(msg, frac, {
-          totalAtasEncontradas: totalAtas,
-          atasValidasEscopoPeriodo: atasValidasEscopoPeriodoCount,
-        })
-    );
+  const comprasUnicasCandidatas: Array<[string, string, string]> = [];
+  for (const chC of comprasComCandidato) {
+    const [c, a, sc] = chC.split("|");
+    if (c && a && sc) comprasUnicasCandidatas.push([c, a, sc]);
   }
+
+  // 4.1 Busca em paralelo em um único pool resultados homologados e lista de ARPs por compra (/atas)
+  const mapaTodasAtasCompra = await client.preCarregarResultadosEAtasCompra(
+    itensParaResultadoParalelo,
+    comprasUnicasCandidatas,
+    (msg, frac) =>
+      progressoCb?.(msg, frac, {
+        totalAtasEncontradas: totalAtas,
+        atasValidasEscopoPeriodo: atasValidasEscopoPeriodoCount,
+      })
+  );
+
+  const detAtaPorChaveAta = new Map<
+    string,
+    { ataS: Record<string, unknown>; detAta: Record<string, unknown> | null }
+  >();
+  const candidatasPorCompra = new Map<
+    string,
+    Map<string, { ataObj: Record<string, unknown>; cand: AtaCandidataCompra }>
+  >();
 
   // 5. Consolidação final
   const cacheTaxaDescontoPorAta = new Map<string, number>();
@@ -1077,7 +1195,99 @@ export async function executarPipelinePesquisa(
       continue;
     }
 
+    const chaveCompraCtx = `${cnpj}|${anoC}|${seqCompra}`;
+    const temCandidatoNaCompra = comprasComCandidato.has(chaveCompraCtx);
+    const atasApiCompra = temCandidatoNaCompra
+      ? mapaTodasAtasCompra.get(chaveCompraCtx) || []
+      : [];
+
     let detAta: Record<string, unknown> | null = ctx.detAtaPre;
+    if (temCandidatoNaCompra && !detAta) {
+      const ataMatchLista = atasApiCompra.find((aApi) => {
+        const numCtrlApi = String(aApi.numeroControlePNCP || "").trim();
+        const seqApiRaw =
+          String(aApi.sequencialAta || "").trim().replace(/^0+/, "") ||
+          (numCtrlApi.match(/-(\d+)$/)?.[1]?.replace(/^0+/, "") ?? "");
+        return seqApiRaw === seqAta;
+      });
+      if (ataMatchLista) {
+        detAta = ataMatchLista;
+      } else {
+        detAta = await client.obterDetalheAta(cnpj, anoC, seqCompra, seqAta);
+      }
+    }
+    const detCompra: Record<string, unknown> | null = null;
+    if (temCandidatoNaCompra) {
+      detAtaPorChaveAta.set(`${chaveCompraCtx}|${seqAta}`, { ataS, detAta });
+    }
+
+    // Consolidar todas as ARPs da mesma compra apenas quando há candidato na compra
+    const candidatasMap = new Map<string, { ataObj: Record<string, unknown>; cand: AtaCandidataCompra }>();
+    if (temCandidatoNaCompra) {
+      for (const ctxMesma of atasAprovadasTriagem) {
+        if (`${ctxMesma.cnpj}|${ctxMesma.anoC}|${ctxMesma.seqCompra}` !== chaveCompraCtx) continue;
+        if (!candidatasMap.has(ctxMesma.seqAta)) {
+          const idMesma = extrairIdentificacaoOficialArpLicitacao(
+            ctxMesma.ataS,
+            ctxMesma.detAtaPre,
+            detCompra
+          );
+          candidatasMap.set(ctxMesma.seqAta, {
+            ataObj: ctxMesma.ataS,
+            cand: {
+              seq_ata: ctxMesma.seqAta,
+              numero_arp: idMesma.numeroArpOficial,
+              numero_controle_pncp: ctxMesma.numControleAta,
+              link_ata_pncp: ctxMesma.linkPncp,
+              data_assinatura: formatarDataBr(ctxMesma.dtAssS),
+              vigencia_ata: ctxMesma.vigenciaStrS,
+              situacao_ata: ctxMesma.situacaoAtaS,
+            },
+          });
+        }
+      }
+      for (const aApi of atasApiCompra) {
+        if (aApi.cancelado === true) continue;
+        const numCtrlApi = String(aApi.numeroControlePNCP || "").trim();
+        const seqApiRaw = String(aApi.sequencialAta || "").trim().replace(/^0+/, "") ||
+          (numCtrlApi.match(/-(\d+)$/)?.[1]?.replace(/^0+/, "") ?? "");
+        if (!seqApiRaw) continue;
+        const numArpApi = String(aApi.numeroAtaRegistroPreco || "").trim();
+        const anoAtaApi = String(aApi.anoAta || anoC).trim();
+        const arpFmtApi = numArpApi
+          ? numArpApi.includes("/")
+            ? numArpApi
+            : `${numArpApi}/${anoAtaApi}`
+          : `Seq. ${seqApiRaw}/${anoAtaApi}`;
+        if (!candidatasMap.has(seqApiRaw)) {
+          const dtAssApi = parseDataCalendarioRecife(String(aApi.dataAssinatura || ""));
+          const dtIniApi = parseDataCalendarioRecife(String(aApi.dataVigenciaInicio || ""));
+          const dtFimApi = parseDataCalendarioRecife(String(aApi.dataVigenciaFim || ""));
+          candidatasMap.set(seqApiRaw, {
+            ataObj: aApi,
+            cand: {
+              seq_ata: seqApiRaw,
+              numero_arp: arpFmtApi,
+              numero_controle_pncp: numCtrlApi || `${cnpj}-1-${seqCompra.padStart(6, "0")}/${anoC}-${seqApiRaw.padStart(6, "0")}`,
+              link_ata_pncp: PNCPClient.montarLinkAtaPncp(cnpj, anoC, seqCompra, seqApiRaw),
+              data_assinatura: formatarDataBr(dtAssApi),
+              vigencia_ata: `${formatarDataBr(dtIniApi)} a ${formatarDataBr(dtFimApi)}`,
+              situacao_ata: "Divulgada no PNCP",
+            },
+          });
+        }
+      }
+    }
+
+    const atasCandidatasCompraList = Array.from(candidatasMap.values())
+      .slice(0, 15)
+      .map((x) => x.cand);
+    const totalAtasNaCompra = Math.max(1, candidatasMap.size);
+    const ehCompraMultiArp = totalAtasNaCompra >= 2;
+    if (temCandidatoNaCompra && ehCompraMultiArp) {
+      candidatasPorCompra.set(chaveCompraCtx, candidatasMap);
+    }
+
     const itensValidosDestaAta: ItemCandidato[] = [];
 
     for (const itemObj of itensCompra) {
@@ -1211,12 +1421,19 @@ export async function executarPipelinePesquisa(
         }
       }
 
-      const resultados = await client.obterResultadosItem(
+      let resultados = await client.obterResultadosItem(
         cnpj,
         anoC,
         seqCompra,
         numItemStr
       );
+      if (
+        resultados.length === 0 &&
+        Array.isArray(itemObj._resultadoHomologado) &&
+        itemObj._resultadoHomologado.length > 0
+      ) {
+        resultados = itemObj._resultadoHomologado as Record<string, unknown>[];
+      }
       if (resultados.length === 0) {
         descartados.push({
           Nível: "Item",
@@ -1239,106 +1456,70 @@ export async function executarPipelinePesquisa(
       }
 
       const ehDesconto = params.criterioClassificacao === "maior_desconto";
-      let melhorRes: Record<string, unknown> | null = null;
-      let menorValRes: number | null = null;
+      const selRes = selecionarMelhorResultadoHomologado(resultados, ehDesconto);
+      const melhorRes = selRes.melhorRes;
+      const menorValRes = selRes.menorValRes;
+      const motivoFalhaRes = selRes.motivoFalha;
       let taxaDescontoCalculada: number | null = null;
-      let motivoFalhaRes = ehDesconto
-        ? "item sem resultado homologado ativo no PNCP"
-        : "preço unitário homologado ausente ou <= 0 (R5)";
 
-      if (ehDesconto) {
-        // No critério de Maior Desconto:
-        // Localiza qualquer resultado ativo/homologado
-        for (const r of resultados) {
-          const sitResNome = String(
-            r.situacaoCompraItemResultadoNome || ""
-          ).toLowerCase();
-          if (r.dataCancelamento || sitResNome.startsWith("cancel")) {
-            motivoFalhaRes = "resultado homologado cancelado no PNCP";
-            continue;
+      if (ehDesconto && melhorRes) {
+        const chaveAtaAtual = `${cnpj}|${anoC}|${seqCompra}|${seqAta}`;
+        if (cacheTaxaDescontoPorAta.has(chaveAtaAtual)) {
+          taxaDescontoCalculada = cacheTaxaDescontoPorAta.get(chaveAtaAtual)!;
+        } else {
+          // Camada 1: percentualDesconto vindo direto da API PNCP se preenchido
+          const percApi = Number(melhorRes.percentualDesconto);
+          if (Number.isFinite(percApi) && percApi > 0) {
+            taxaDescontoCalculada = Math.round(percApi * 10000) / 10000;
           }
-          melhorRes = r;
-          break;
-        }
 
-        if (melhorRes) {
-          const chaveAtaAtual = `${cnpj}|${anoC}|${seqCompra}|${seqAta}`;
-          if (cacheTaxaDescontoPorAta.has(chaveAtaAtual)) {
-            taxaDescontoCalculada = cacheTaxaDescontoPorAta.get(chaveAtaAtual)!;
-          } else {
-            // Camada 1: percentualDesconto vindo direto da API PNCP se preenchido
-            const percApi = Number(melhorRes.percentualDesconto);
-            if (Number.isFinite(percApi) && percApi > 0) {
-              taxaDescontoCalculada = Math.round(percApi * 10000) / 10000;
+          // Camada 2: Metadados textuais da compra/item/ata
+          if (taxaDescontoCalculada === null) {
+            const textosParaBusca = [
+              infCompItem,
+              descItem,
+              detAta ? String(detAta.objetoAta || "") : "",
+              objAtaStr,
+            ].filter(Boolean);
+
+            for (const txt of textosParaBusca) {
+              const matchTexto = parseTaxaDesconto(txt);
+              if (matchTexto) {
+                taxaDescontoCalculada = matchTexto.taxa;
+                break;
+              }
+            }
+          }
+
+          // Camada 3: Inspeção do Arquivo PDF da Ata (/arquivos)
+          if (taxaDescontoCalculada === null) {
+            let arqs = cacheArquivosPorAta.get(chaveAtaAtual);
+            if (!arqs) {
+              arqs = await client.obterArquivosAta(cnpj, anoC, seqCompra, seqAta);
+              cacheArquivosPorAta.set(chaveAtaAtual, arqs);
             }
 
-            // Camada 2: Metadados textuais da compra/item/ata
-            if (taxaDescontoCalculada === null) {
-              const textosParaBusca = [
-                infCompItem,
-                descItem,
-                detAta ? String(detAta.objetoAta || "") : "",
-                objAtaStr,
-              ].filter(Boolean);
+            const arqPrincipal =
+              arqs.find((a) => /ata|arp/i.test(a.titulo) || /ata/i.test(a.tipo)) ||
+              arqs[0];
 
-              for (const txt of textosParaBusca) {
-                const matchTexto = parseTaxaDesconto(txt);
-                if (matchTexto) {
-                  taxaDescontoCalculada = matchTexto.taxa;
-                  break;
+            if (arqPrincipal && arqPrincipal.url) {
+              const pdfBuf = await client.baixarArquivoBuffer(arqPrincipal.url);
+              if (pdfBuf) {
+                const matchPdf = extrairTaxaDescontoDePdf(pdfBuf);
+                if (matchPdf) {
+                  taxaDescontoCalculada = matchPdf.taxa;
                 }
               }
             }
-
-            // Camada 3: Inspeção do Arquivo PDF da Ata (/arquivos)
-            if (taxaDescontoCalculada === null) {
-              let arqs = cacheArquivosPorAta.get(chaveAtaAtual);
-              if (!arqs) {
-                arqs = await client.obterArquivosAta(cnpj, anoC, seqCompra, seqAta);
-                cacheArquivosPorAta.set(chaveAtaAtual, arqs);
-              }
-
-              const arqPrincipal =
-                arqs.find((a) => /ata|arp/i.test(a.titulo) || /ata/i.test(a.tipo)) ||
-                arqs[0];
-
-              if (arqPrincipal && arqPrincipal.url) {
-                const pdfBuf = await client.baixarArquivoBuffer(arqPrincipal.url);
-                if (pdfBuf) {
-                  const matchPdf = extrairTaxaDescontoDePdf(pdfBuf);
-                  if (matchPdf) {
-                    taxaDescontoCalculada = matchPdf.taxa;
-                  }
-                }
-              }
-            }
-
-            // Camada 4: Fallback padrão para 0.00% conforme regra de negócio
-            if (taxaDescontoCalculada === null) {
-              taxaDescontoCalculada = 0.0;
-            }
-
-            cacheTaxaDescontoPorAta.set(chaveAtaAtual, taxaDescontoCalculada);
           }
-        }
-      } else {
-        // Critério padrão: Menor Preço
-        for (const r of resultados) {
-          const sitResNome = String(
-            r.situacaoCompraItemResultadoNome || ""
-          ).toLowerCase();
-          if (r.dataCancelamento || sitResNome.startsWith("cancel")) {
-            motivoFalhaRes = "resultado homologado cancelado no PNCP";
-            continue;
+
+          // Camada 4: Fallback padrão para 0.00% conforme regra de negócio
+          if (taxaDescontoCalculada === null) {
+            taxaDescontoCalculada = 0.0;
           }
-          const valNum = Number(r.valorUnitarioHomologado);
-          if (!Number.isFinite(valNum) || valNum <= 0) {
-            continue;
-          }
-          if (menorValRes === null || valNum < menorValRes) {
-            menorValRes = valNum;
-            melhorRes = r;
-          }
+
+          cacheTaxaDescontoPorAta.set(chaveAtaAtual, taxaDescontoCalculada);
         }
       }
 
@@ -1433,38 +1614,57 @@ export async function executarPipelinePesquisa(
         melhorRes.nomeRazaoSocialFornecedor || ""
       ).trim();
       const fornecedorNi = String(melhorRes.niFornecedor || "").trim();
+      const fornecedorNiLimpo = fornecedorNi.replace(/\D/g, "");
       const fornecedorFmt =
         formatarFornecedorComDocumento(fornecedorNome, fornecedorNi) || "não informado";
       const fornecedorCnpjFormatado = fornecedorNi
         ? formatarDocumentoIdentificacao(fornecedorNi).numeroFormatado || undefined
         : undefined;
 
-      const rawAdesao =
-        detAta &&
-        detAta.possibilidadeAdesao !== undefined &&
-        detAta.possibilidadeAdesao !== null &&
-        detAta.possibilidadeAdesao !== ""
-          ? detAta.possibilidadeAdesao
-          : ataS?.permite_adesao !== undefined &&
-            ataS?.permite_adesao !== null &&
-            ataS?.permite_adesao !== ""
-          ? ataS.permite_adesao
-          : (detAta?.permiteAdesao ?? detAta?.permite_adesao ?? ataS?.possibilidadeAdesao);
-
-      const possibilidadeAdesaoFinal = normalizarPossibilidadeAdesao(rawAdesao);
-
-      const dataInicioVigenciaFinal =
+      // Resolver vínculo Item ↔ ARP quando a licitação possuir múltiplas ARPs
+      let seqAtaEfetivo = seqAta;
+      let linkPncpEfetivo = linkPncp;
+      let ataSEfetiva = ataS;
+      let detAtaEfetivo = detAta;
+      let dtAssEfetiva = dtAssFinal;
+      let vigenciaStrEfetiva = vigenciaStrFinal;
+      let dataInicioVigEfetiva =
         dtIniVigFinal && formatarDataBr(dtIniVigFinal) !== "não informado"
           ? formatarDataBr(dtIniVigFinal)
           : undefined;
+      let dataFimVigEfetiva = formatarDataBr(dtFimVigFinal);
+      let vinculoArpConfirmado = !ehCompraMultiArp;
+      let evidenciaInicial: EvidenciaAuditoriaPdf | undefined = undefined;
+      const riscosAuditoria: TipoRiscoAuditoria[] = [];
 
-      const [arpLicitacaoStr, idAtaR6] = montarIdentificacaoArpLicitacao(
-        ataS,
-        detAta,
-        null
+      if (ehCompraMultiArp) {
+        vinculoArpConfirmado = false;
+        riscosAuditoria.push("multi_arp");
+      }
+
+      const rawAdesao =
+        detAtaEfetivo &&
+        detAtaEfetivo.possibilidadeAdesao !== undefined &&
+        detAtaEfetivo.possibilidadeAdesao !== null &&
+        detAtaEfetivo.possibilidadeAdesao !== ""
+          ? detAtaEfetivo.possibilidadeAdesao
+          : ataSEfetiva?.permite_adesao !== undefined &&
+            ataSEfetiva?.permite_adesao !== null &&
+            ataSEfetiva?.permite_adesao !== ""
+          ? ataSEfetiva.permite_adesao
+          : (detAtaEfetivo?.permiteAdesao ?? detAtaEfetivo?.permite_adesao ?? ataSEfetiva?.possibilidadeAdesao);
+
+      const possibilidadeAdesaoFinal = normalizarPossibilidadeAdesao(rawAdesao);
+
+      const identOficial = extrairIdentificacaoOficialArpLicitacao(
+        ataSEfetiva,
+        detAtaEfetivo,
+        detCompra
       );
+      const arpLicitacaoStr = identOficial.textoFinal;
+      const idAtaR6 = identOficial.idUnicoAta;
 
-      const chaveAtaAtual = `${cnpj}|${anoC}|${seqCompra}|${seqAta}`;
+      const chaveAtaAtual = `${cnpj}|${anoC}|${seqCompra}|${seqAtaEfetivo}`;
       const arqsDestaAta = cacheArquivosPorAta.get(chaveAtaAtual);
 
       let valorFinal: number;
@@ -1474,6 +1674,11 @@ export async function executarPipelinePesquisa(
       let unidadeReferencia: string | undefined;
       let normalizado: boolean | undefined;
       let quantitativoPrevistoArpFinal = quantitativoArpStr;
+      let requerQuarentena = !vinculoArpConfirmado;
+      let motivoQuarentena = !vinculoArpConfirmado
+        ? `Licitação possui ${totalAtasNaCompra} ARPs diferentes — vínculo Item ↔ ARP aguardando confirmação nos PDFs`
+        : undefined;
+      let periodicidadeDetectada: string | undefined;
 
       if (ehDesconto) {
         valorFinal = taxaDescontoCalculada ?? 0;
@@ -1493,6 +1698,7 @@ export async function executarPipelinePesquisa(
           unidadeMedidaItem: unMedidaItem,
           quantidadeItem: qtdItemCompraNum,
           modoNormalizacao: modoNormalizacaoEfetivo,
+          baseComparacao: baseComparacaoEfetiva,
         });
 
         valorFinal = Math.round(resNorm.valorNormalizado * 10000) / 10000;
@@ -1501,7 +1707,36 @@ export async function executarPipelinePesquisa(
         formulaNormalizacao = resNorm.formula;
         unidadeReferencia = resNorm.unidadeReferencia;
         normalizado = resNorm.normalizado;
+        periodicidadeDetectada = resNorm.periodicidadeDetectada;
+
+        if (resNorm.ehLoteGlobal) {
+          riscosAuditoria.push("lote_global");
+        }
+        if (resNorm.unidadeIncompativel) {
+          riscosAuditoria.push("periodicidade_incompativel");
+        }
+        if (resNorm.requerQuarentena) {
+          requerQuarentena = true;
+          motivoQuarentena = motivoQuarentena
+            ? `${motivoQuarentena}; ${resNorm.motivoQuarentena}`
+            : resNorm.motivoQuarentena;
+        }
+        if (
+          !resNorm.normalizado &&
+          resNorm.quantitativoStatus === "não informado" &&
+          modoNormalizacaoEfetivo !== "desativado" &&
+          baseComparacaoEfetiva !== BASE_COMPARACAO_BRUTO &&
+          !resNorm.requerQuarentena
+        ) {
+          riscosAuditoria.push("unidade_ambigua");
+        }
       }
+
+      const statusValidacaoCgm: StatusValidacaoCgm = requerQuarentena
+        ? "quarentena"
+        : riscosAuditoria.length > 0
+        ? "pendente_pdf"
+        : "confirmado_api";
 
       const ehItemSintetico = Boolean(itemObj._ehItemSinteticoAta);
       const numItemExibicao = ehItemSintetico ? "Item Corporativo" : numItemStr;
@@ -1530,10 +1765,10 @@ export async function executarPipelinePesquisa(
         fornecedor: fornecedorFmt,
         fornecedor_cnpj: fornecedorCnpjFormatado,
         numero_item_lote: numItemExibicao,
-        data_assinatura: formatarDataBr(dtAssFinal),
-        vigencia_ata: vigenciaStrFinal,
-        data_inicio_vigencia: dataInicioVigenciaFinal,
-        data_fim_vigencia: formatarDataBr(dtFimVigFinal),
+        data_assinatura: formatarDataBr(dtAssEfetiva),
+        vigencia_ata: vigenciaStrEfetiva,
+        data_inicio_vigencia: dataInicioVigEfetiva,
+        data_fim_vigencia: dataFimVigEfetiva,
         situacao_ata: situacaoFinal,
         possibilidade_adesao: possibilidadeAdesaoFinal,
         especificacao_complementar: infCompItem || undefined,
@@ -1542,9 +1777,9 @@ export async function executarPipelinePesquisa(
         cnpj_orgao: cnpj,
         ano_compra: anoC,
         seq_compra: seqCompra,
-        seq_ata: seqAta,
-        link_ata_pncp: linkPncp,
-        link_download_arp: arqsDestaAta && arqsDestaAta.length > 0 ? arqsDestaAta[0].url : linkPncp,
+        seq_ata: seqAtaEfetivo,
+        link_ata_pncp: linkPncpEfetivo,
+        link_download_arp: arqsDestaAta && arqsDestaAta.length > 0 ? arqsDestaAta[0].url : linkPncpEfetivo,
         arquivos_arp: arqsDestaAta,
         aderencia: aderenciaFinal,
         detalhe_aderencia: detalheAderenciaFinal,
@@ -1555,6 +1790,19 @@ export async function executarPipelinePesquisa(
         periodo_aplicado: periodoAplicadoStr,
         termos_usados: termosUsadosStr,
         eh_item_sintetico_ata: ehItemSintetico,
+        numero_arp_oficial: identOficial.numeroArpOficial,
+        numero_compra_oficial: identOficial.numeroCompraOficial || undefined,
+        valor_api_pncp: ehDesconto ? undefined : (menorValRes ?? undefined),
+        divergencia_api_pdf: false,
+        status_validacao_cgm: statusValidacaoCgm,
+        quarentena: requerQuarentena,
+        motivo_quarentena: motivoQuarentena,
+        risco_auditoria: riscosAuditoria.length > 0 ? riscosAuditoria : undefined,
+        vinculo_arp_confirmado: vinculoArpConfirmado,
+        total_atas_na_compra: totalAtasNaCompra,
+        atas_candidatas_compra: ehCompraMultiArp && !vinculoArpConfirmado ? atasCandidatasCompraList : undefined,
+        evidencia_pdf: evidenciaInicial,
+        periodicidade_detectada: periodicidadeDetectada,
       });
     }
 
@@ -1621,8 +1869,202 @@ export async function executarPipelinePesquisa(
     }
   }
 
-  // Enriquecer todos os candidatos A e A+B com os links diretos de PDF das ARPs (ARP inicial + Termos Aditivos)
+  // 6. Enriquecimento Prioritário Paralelo (/api/consulta/v1 + modulo-arp + links de PDF)
   try {
+    const ehDescontoInit = params.criterioClassificacao === "maior_desconto";
+    const todosABInit = selecionarTodosItensOrdenados(
+      itensCandidatosAprovados,
+      true,
+      TOP_N_ITENS_JANELA,
+      params.criterioClassificacao
+    );
+    const todosAInit = selecionarTodosItensOrdenados(
+      itensCandidatosAprovados,
+      false,
+      TOP_N_ITENS_JANELA,
+      params.criterioClassificacao
+    );
+    const quarentenaOrdenada = [...selecionarItensQuarentena(itensCandidatosAprovados, true)].sort(
+      (a, b) => {
+        const ordA = a.aderencia === "A" ? 0 : 1;
+        const ordB = b.aderencia === "A" ? 0 : 1;
+        if (ordA !== ordB) return ordA - ordB;
+        return ehDescontoInit
+          ? b.valor_unitario - a.valor_unitario
+          : a.valor_unitario - b.valor_unitario;
+      }
+    );
+    const quarentenaPrioInit = quarentenaOrdenada.slice(0, 25);
+
+    const comprasPrioritarias: Array<[string, string, string]> = [];
+    const comprasPrioVistas = new Set<string>();
+    for (const it of [...todosAInit, ...todosABInit, ...quarentenaPrioInit]) {
+      const ch = `${it.cnpj_orgao}|${it.ano_compra}|${it.seq_compra}`;
+      if (!comprasPrioVistas.has(ch) && it.cnpj_orgao && it.ano_compra && it.seq_compra) {
+        comprasPrioVistas.add(ch);
+        comprasPrioritarias.push([it.cnpj_orgao, it.ano_compra, it.seq_compra]);
+        if (comprasPrioritarias.length >= 35) break;
+      }
+    }
+
+    // 6.1 Buscar detalhes oficiais de contratação (nº do pregão/licitação e UASG) apenas para shortlist
+    const mapaDetCompra = await client.preCarregarDetalhesCompras(comprasPrioritarias, 10);
+
+    // 6.2 Atualizar identificação oficial da ARP/Pregão para todos os itens das compras consultadas
+    for (const it of itensCandidatosAprovados) {
+      const ch = `${it.cnpj_orgao}|${it.ano_compra}|${it.seq_compra}`;
+      const detCompra = mapaDetCompra.get(ch) ?? null;
+      if (!detCompra) continue;
+      const refAta = detAtaPorChaveAta.get(`${ch}|${it.seq_ata}`);
+      const identOficial = extrairIdentificacaoOficialArpLicitacao(
+        refAta?.ataS ?? {},
+        refAta?.detAta ?? null,
+        detCompra
+      );
+      it.numero_compra_oficial = identOficial.numeroCompraOficial || it.numero_compra_oficial;
+      it.numero_arp_oficial = identOficial.numeroArpOficial;
+      it.numero_arp_licitacao = identOficial.textoFinal;
+      it.id_ata_r6 = identOficial.idUnicoAta;
+    }
+
+    // 6.3 Resolver vínculo Item ↔ ARP em paralelo via modulo-arp para compras multi-ARP da shortlist
+    const tarefasModuloArp: Array<{
+      chaveCompra: string;
+      codUnidade: string;
+      numCompraOfic: string;
+      anoCompra: string;
+    }> = [];
+    const comprasMultiArpVistas = new Set<string>();
+    for (const it of itensCandidatosAprovados) {
+      if (it.vinculo_arp_confirmado !== false) continue;
+      const ch = `${it.cnpj_orgao}|${it.ano_compra}|${it.seq_compra}`;
+      if (!comprasPrioVistas.has(ch) || comprasMultiArpVistas.has(ch)) continue;
+      comprasMultiArpVistas.add(ch);
+
+      const detCompra = mapaDetCompra.get(ch) ?? null;
+      const refAta = detAtaPorChaveAta.get(`${ch}|${it.seq_ata}`);
+      const unOrgCompra = (detCompra?.unidadeOrgao as Record<string, unknown>) || {};
+      const unOrgAta = (refAta?.detAta?.unidadeOrgao as Record<string, unknown>) || {};
+      const codUnidade = String(unOrgCompra.codigoUnidade || unOrgAta.codigoUnidade || "").trim();
+      const numCompraOfic = String(detCompra?.numeroCompra || "").trim();
+      if (codUnidade && numCompraOfic) {
+        tarefasModuloArp.push({
+          chaveCompra: ch,
+          codUnidade,
+          numCompraOfic,
+          anoCompra: String(detCompra?.anoCompra || it.ano_compra).trim(),
+        });
+      }
+    }
+
+    const mapaModuloArp = new Map<
+      string,
+      Awaited<ReturnType<PNCPClient["consultarItensModuloArp"]>>
+    >();
+    const BATCH_MA = 10;
+    for (let i = 0; i < tarefasModuloArp.length; i += BATCH_MA) {
+      const lote = tarefasModuloArp.slice(i, i + BATCH_MA);
+      await Promise.all(
+        lote.map(async (t) => {
+          try {
+            const resMa = await client.consultarItensModuloArp({
+              codigoUnidadeGerenciadora: t.codUnidade,
+              numeroCompra: t.numCompraOfic,
+              anoCompra: t.anoCompra,
+            });
+            mapaModuloArp.set(t.chaveCompra, resMa);
+          } catch {
+            mapaModuloArp.set(t.chaveCompra, []);
+          }
+        })
+      );
+    }
+
+    if (mapaModuloArp.size > 0) {
+      for (const it of itensCandidatosAprovados) {
+        if (it.vinculo_arp_confirmado !== false) continue;
+        const ch = `${it.cnpj_orgao}|${it.ano_compra}|${it.seq_compra}`;
+        const itensMa = mapaModuloArp.get(ch);
+        if (!itensMa || itensMa.length === 0) continue;
+
+        const numItemNormMa = it.numero_item_lote.replace(/^0+/, "") || it.numero_item_lote;
+        const fornecedorNiLimpo = (it.fornecedor_cnpj || "").replace(/\D/g, "");
+        const matchMa = itensMa.find(
+          (m) =>
+            m.numeroItem === numItemNormMa &&
+            (!fornecedorNiLimpo || !m.niFornecedor || m.niFornecedor === fornecedorNiLimpo)
+        );
+        if (!matchMa) continue;
+
+        const seqMatch =
+          matchMa.numeroControlePncpAta.match(/-(\d+)$/)?.[1]?.replace(/^0+/, "") ||
+          (it.atas_candidatas_compra || []).find(
+            (c) => c.numero_arp === matchMa.numeroAtaRegistroPreco
+          )?.seq_ata ||
+          "";
+
+        if (seqMatch && seqMatch !== it.seq_ata) {
+          const candMatch = candidatasPorCompra.get(ch)?.get(seqMatch);
+          if (candMatch) {
+            const detCompra = mapaDetCompra.get(ch) ?? null;
+            it.seq_ata = seqMatch;
+            it.link_ata_pncp = candMatch.cand.link_ata_pncp;
+            it.link_download_arp = candMatch.cand.link_ata_pncp;
+            if (candMatch.cand.data_assinatura) {
+              it.data_assinatura = candMatch.cand.data_assinatura;
+            }
+            if (candMatch.cand.vigencia_ata) {
+              it.vigencia_ata = candMatch.cand.vigencia_ata;
+              const fimParts = candMatch.cand.vigencia_ata.split(" a ")[1];
+              if (fimParts) it.data_fim_vigencia = fimParts;
+            }
+            const identMatch = extrairIdentificacaoOficialArpLicitacao(
+              candMatch.ataObj,
+              candMatch.ataObj,
+              detCompra
+            );
+            it.numero_arp_oficial = identMatch.numeroArpOficial;
+            it.numero_compra_oficial =
+              identMatch.numeroCompraOficial || it.numero_compra_oficial;
+            it.numero_arp_licitacao = identMatch.textoFinal;
+            it.id_ata_r6 = identMatch.idUnicoAta;
+          }
+        }
+
+        it.vinculo_arp_confirmado = true;
+        it.atas_candidatas_compra = undefined;
+        it.evidencia_pdf = {
+          fonte: "modulo_arp",
+          confianca: 0.99,
+          trecho: `Vínculo Item ${it.numero_item_lote} ↔ ARP ${matchMa.numeroAtaRegistroPreco} confirmado via Compras.gov.br (modulo-arp)`,
+        };
+
+        const riscosAtualizados = (it.risco_auditoria || []).filter(
+          (r) => r !== "multi_arp"
+        );
+        it.risco_auditoria =
+          riscosAtualizados.length > 0 ? riscosAtualizados : undefined;
+
+        const temOutroRiscoQuarentena = Boolean(
+          it.risco_auditoria?.includes("lote_global") ||
+            it.risco_auditoria?.includes("periodicidade_incompativel")
+        );
+        if (!temOutroRiscoQuarentena) {
+          it.quarentena = false;
+          it.motivo_quarentena = undefined;
+          it.status_validacao_cgm =
+            it.risco_auditoria && it.risco_auditoria.length > 0
+              ? "pendente_pdf"
+              : "confirmado_api";
+        } else if (it.motivo_quarentena) {
+          it.motivo_quarentena = it.motivo_quarentena
+            .replace(/^Licitação possui \d+ ARPs diferentes — vínculo Item ↔ ARP aguardando confirmação nos PDFs(?:;\s*)?/, "")
+            .trim() || undefined;
+        }
+      }
+    }
+
+    // 6.4 Recalcular shortlist após promoção multi-ARP e enriquecer com links diretos dos PDFs
     const todosAB = selecionarTodosItensOrdenados(
       itensCandidatosAprovados,
       true,
@@ -1635,8 +2077,12 @@ export async function executarPipelinePesquisa(
       TOP_N_ITENS_JANELA,
       params.criterioClassificacao
     );
+    const quarentenaPrio = selecionarItensQuarentena(itensCandidatosAprovados, true).slice(
+      0,
+      AUDIT_RISK_TOP_AUTO
+    );
     const unicosParaPdf = new Map<string, ItemCandidato>();
-    for (const it of [...todosA, ...todosAB]) {
+    for (const it of [...todosA, ...todosAB, ...quarentenaPrio]) {
       const chaveAtaArq = `${it.cnpj_orgao}|${it.ano_compra}|${it.seq_compra}|${it.seq_ata}`;
       if (!unicosParaPdf.has(chaveAtaArq)) {
         unicosParaPdf.set(chaveAtaArq, it);
@@ -1645,13 +2091,20 @@ export async function executarPipelinePesquisa(
     await client.enriquecerItensComArquivosAta(
       Array.from(unicosParaPdf.values())
     );
-    // Propagar arquivos_arp para quaisquer outros itens aprovados da mesma ARP
+    // Propagar arquivos_arp para quaisquer outros itens aprovados da mesma ARP e sinalizar aditivos
     for (const it of itensCandidatosAprovados) {
       const chaveAtaArq = `${it.cnpj_orgao}|${it.ano_compra}|${it.seq_compra}|${it.seq_ata}`;
       const ref = unicosParaPdf.get(chaveAtaArq);
       if (ref && ref.arquivos_arp) {
         it.arquivos_arp = ref.arquivos_arp;
         it.link_download_arp = ref.link_download_arp;
+      }
+      if (Array.isArray(it.arquivos_arp) && it.arquivos_arp.some((a) => a.ehTermoAditivo)) {
+        const riscos = it.risco_auditoria ? [...it.risco_auditoria] : [];
+        if (!riscos.includes("aditivo_presente")) {
+          riscos.push("aditivo_presente");
+          it.risco_auditoria = riscos;
+        }
       }
     }
   } catch {
@@ -1684,14 +2137,19 @@ export async function executarPipelinePesquisa(
     criterio_classificacao: params.criterioClassificacao || "menor_preco",
     modo_normalizacao_escolhido: params.modoNormalizacao || "auto",
     modo_normalizacao_aplicado: modoNormalizacaoEfetivo,
+    base_comparacao_aplicada: baseComparacaoEfetiva,
     unidade_referencia_padrao:
       ehDesconto
         ? "%"
+        : baseComparacaoEfetiva === BASE_COMPARACAO_BRUTO || modoNormalizacaoEfetivo === "desativado"
+        ? "R$"
+        : baseComparacaoEfetiva === BASE_COMPARACAO_ANUAL
+        ? modoNormalizacaoEfetivo === "posto_mes"
+          ? "R$/ano/posto"
+          : "R$/ano/veículo"
         : modoNormalizacaoEfetivo === "posto_mes"
         ? "R$/mês/posto"
-        : modoNormalizacaoEfetivo === "veiculo_mes"
-        ? "R$/mês/veículo"
-        : "R$",
+        : "R$/mês/veículo",
     uf_selecionada: params.ufSelecionada || null,
     regiao_selecionada: params.regiaoSelecionada || null,
     apenas_municipios_bilionarios:
@@ -1716,6 +2174,7 @@ export async function executarPipelinePesquisa(
 }
 
 export {
+  selecionarItensQuarentena,
   selecionarTodosItensOrdenados,
   selecionarTop40Menores,
   selecionarTop20Menores,

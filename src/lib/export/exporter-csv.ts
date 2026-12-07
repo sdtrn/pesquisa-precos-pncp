@@ -48,6 +48,9 @@ export const HEADERS_CSV = [
   "Link Direto da ARP no Portal PNCP",
   "Link Direto Download PDF da ARP Inicial",
   "Links Diretos dos Termos Aditivos da ARP",
+  "status_validacao_cgm",
+  "valor_api_pncp",
+  "evidencia_pdf",
 ];
 
 /**
@@ -78,6 +81,9 @@ export function gerarCsvConsolidado(
     "Link Direto da ARP no Portal PNCP",
     "Link Direto Download PDF da ARP Inicial",
     "Links Diretos dos Termos Aditivos da ARP",
+    "status_validacao_cgm",
+    "valor_api_pncp",
+    "evidencia_pdf",
   ];
   linhas.push(cabecalho.map(escaparCampoCsv).join(";"));
 
@@ -101,6 +107,20 @@ export function gerarCsvConsolidado(
         ? ev.termosAditivos.map((t) => `${t.rotulo}: ${t.url}`).join(" | ")
         : "Sem termos aditivos";
 
+    const evPdfCsv = sanitizarCelulaExcel(
+      [
+        item.evidencia_pdf?.fonte ? `Fonte: ${item.evidencia_pdf.fonte}` : "",
+        item.evidencia_pdf?.pagina ? `Pág. ${item.evidencia_pdf.pagina}` : "",
+        item.evidencia_pdf?.justificativa_manual || item.evidencia_pdf?.trecho || "",
+      ]
+        .filter(Boolean)
+        .join(" | ") || "-"
+    );
+    const valApiCsv =
+      item.valor_api_pncp !== undefined
+        ? formatValorOuTaxa(Number(item.valor_api_pncp), criterioClassificacao).replace(/\u00A0/g, " ")
+        : valOriginalFmt;
+
     const row = [
       sanitizarCelulaExcel(item.descricao_objeto),
       valFmt,
@@ -118,6 +138,9 @@ export function gerarCsvConsolidado(
       ev.linkPncp,
       ev.arpInicial.url,
       linksAditivos,
+      sanitizarCelulaExcel(item.status_validacao_cgm || "confirmado_api"),
+      valApiCsv,
+      evPdfCsv,
     ];
     linhas.push(row.map(escaparCampoCsv).join(";"));
   }
@@ -130,6 +153,9 @@ export function gerarCsvConsolidado(
       mediaFmt,
       "—",
       mediaFmt,
+      "—",
+      "—",
+      "—",
       "—",
       "—",
       "—",

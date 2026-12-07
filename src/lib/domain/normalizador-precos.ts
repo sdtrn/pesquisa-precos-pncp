@@ -1,5 +1,8 @@
-import type { ModoNormalizacaoPreco } from "@/lib/domain/types";
+import type { BaseComparacaoPreco, ModoNormalizacaoPreco } from "@/lib/domain/types";
 import {
+  BASE_COMPARACAO_ANUAL,
+  BASE_COMPARACAO_BRUTO,
+  BASE_COMPARACAO_MENSAL,
   MODO_NORMALIZACAO_AUTO,
   MODO_NORMALIZACAO_POSTO,
   MODO_NORMALIZACAO_VEICULO,
@@ -12,6 +15,16 @@ export {
 } from "@/lib/domain/formatters";
 export type { DocumentoIdentificacaoFormatado, TipoDocumentoIdentificacao } from "@/lib/domain/formatters";
 
+export type PeriodicidadeDetectada =
+  | "mensal"
+  | "anual"
+  | "plurianual"
+  | "diaria"
+  | "km"
+  | "hora"
+  | "global"
+  | "indeterminada";
+
 export interface DadosCalculoNormalizacao {
   valorHomologado: number;
   quantidadeHomologada?: number;
@@ -20,6 +33,7 @@ export interface DadosCalculoNormalizacao {
   unidadeMedidaItem?: string;
   quantidadeItem?: number;
   modoNormalizacao: ModoNormalizacaoPreco;
+  baseComparacao?: BaseComparacaoPreco;
 }
 
 export interface ResultadoCalculoNormalizacao {
@@ -32,6 +46,11 @@ export interface ResultadoCalculoNormalizacao {
   quantitativoDetectado: number | null;
   mesesDetectados: number;
   quantitativoStatus?: string;
+  ehLoteGlobal?: boolean;
+  unidadeIncompativel?: boolean;
+  requerQuarentena?: boolean;
+  motivoQuarentena?: string;
+  periodicidadeDetectada?: PeriodicidadeDetectada;
 }
 
 /**
@@ -183,12 +202,10 @@ export function extrairQuantitativoUnidades(
     return null;
   }
 
-  // Modo desativado não extrai
   if (modo === MODO_NORMALIZACAO_DESATIVADO) {
     return null;
   }
 
-  // Modo auto resolve primeiro o modo sugerido
   let modoEfetivo = modo;
   if (modo === MODO_NORMALIZACAO_AUTO) {
     modoEfetivo = detectarModoNormalizacaoSugerido(texto);
@@ -228,7 +245,6 @@ export function extrairQuantitativoUnidades(
   }
 
   // Padrão 3: Dígitos antes do substantivo, com opcional número por extenso entre parênteses
-  // Ex: "3 postos", "05 veículos", "3 (três) postos", "10 unidades de veículos"
   const regDigitos = new RegExp(
     `\\b(\\d+)\\s*(?:\\([a-z\\s]+\\)\\s*)?(?:unidades?\\s+(?:de\\s+)?)?${substantivos}\\b`,
     "i"
@@ -240,7 +256,6 @@ export function extrairQuantitativoUnidades(
   }
 
   // Padrão 4: Numeral por extenso antes do substantivo, com opcional dígito entre parênteses
-  // Ex: "dois vigilantes", "dez carros", "dois (2) veículos", "vinte e quatro postos"
   const regExtenso = new RegExp(
     `\\b([a-z]+(?:\\s+e\\s+[a-z]+)?)\\s*(?:\\(\\s*(\\d+)\\s*\\)\\s*)?(?:unidades?\\s+(?:de\\s+)?)?${substantivos}\\b`,
     "gi"
@@ -277,31 +292,73 @@ export function extrairQuantitativoUnidades(
   return null;
 }
 
+function limparUnidadeMedida(unidadeMedida?: string): string {
+  if (!unidadeMedida) return "";
+  return removerAcentos(unidadeMedida)
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function ehUnidadeCompostaMensal(uNorm: string): boolean {
+  if (!uNorm) return false;
+  return (
+    /(?:posto|veiculo|ve|automovel|carro)\s*[\/\-x*]\s*mes\b/.test(uNorm) ||
+    /\bmes\s*[\/\-x*]\s*(?:posto|veiculo|ve|automovel|carro)/.test(uNorm) ||
+    /\bmensal\s*[\/\-x*]\s*(?:posto|veiculo|ve)/.test(uNorm) ||
+    /\b(?:posto|veiculo)\s+mes\b/.test(uNorm)
+  );
+}
+
+function ehUnidadeMensalSimples(uNorm: string): boolean {
+  if (!uNorm) return false;
+  if (ehUnidadeCompostaMensal(uNorm)) return true;
+  return (
+    uNorm === "mes" ||
+    uNorm === "meses" ||
+    uNorm === "mensal" ||
+    uNorm === "mensalidade" ||
+    uNorm === "m" ||
+    uNorm.startsWith("mes/") ||
+    uNorm.startsWith("mes-") ||
+    uNorm.startsWith("mes x") ||
+    uNorm.includes("/mes") ||
+    uNorm.includes("-mes")
+  );
+}
+
+function detectarUnidadeIncompativel(uNorm: string): {
+  incompativel: boolean;
+  tipo?: "diaria" | "km" | "hora";
+  rotulo?: string;
+} {
+  if (!uNorm) return { incompativel: false };
+  if (/^(?:diaria|diarias|dia|dias|veiculo\/dia|posto\/dia|dia\/veiculo)$/.test(uNorm) || /\bdiarias?\b/.test(uNorm)) {
+    return { incompativel: true, tipo: "diaria", rotulo: "Diária/Dia" };
+  }
+  if (/^(?:km|quilometro|quilometros|quilometragem)$/.test(uNorm) || /\bkm\s+rodado\b/.test(uNorm)) {
+    return { incompativel: true, tipo: "km", rotulo: "Quilômetro (KM)" };
+  }
+  if (/^(?:hora|horas|hr|hrs|h|homem-hora|hora\/posto|hora\/veiculo)$/.test(uNorm)) {
+    return { incompativel: true, tipo: "hora", rotulo: "Hora" };
+  }
+  return { incompativel: false };
+}
+
 /**
  * Detecta a quantidade de meses do período contratual.
- * SALVAGUARDA CRÍTICA: Se a unidade for "Mês"/"Meses"/"Mensal", NUNCA divide por 12 (retorna 1).
+ * SALVAGUARDA CRÍTICA: Se a unidade for "Mês"/"Meses"/"Mensal" ou composta ("MÊS X VEÍCULO"),
+ * NUNCA divide por 12 (retorna 1).
  */
 export function detectarMesesPeriodo(
   texto: string,
   unidadeMedida?: string,
   quantidadeItem?: number
 ): number {
-  if (unidadeMedida) {
-    const u = removerAcentos(unidadeMedida).trim();
+  const u = limparUnidadeMedida(unidadeMedida);
 
-    // 1. Salvaguarda mensal rigorosa: faturamento mensal -> divisor 1
-    const ehMensal =
-      u === "mes" ||
-      u === "meses" ||
-      u === "mensal" ||
-      u === "mensalidade" ||
-      u === "m" ||
-      u.startsWith("mes/") ||
-      u.startsWith("mes-") ||
-      u.includes("/mes") ||
-      u.includes("-mes");
-
-    if (ehMensal) {
+  if (u) {
+    // 1. Salvaguarda mensal rigorosa: faturamento mensal ou composto -> divisor 1
+    if (ehUnidadeMensalSimples(u)) {
       return 1;
     }
 
@@ -319,7 +376,7 @@ export function detectarMesesPeriodo(
     }
   }
 
-  // 3. Inspeção textual de indicação expressa de montante / contrato global anual
+  // 3. Inspeção textual de indicação expressa de montante / contrato global anual ou plurianual
   const t = removerAcentos(texto || "");
   const padroesAnual = [
     /\bvalor\s+(?:global\s+)?anual\b/,
@@ -341,12 +398,31 @@ export function detectarMesesPeriodo(
     }
   }
 
+  // 4. Periodicidades plurianuais (24, 30, 36, 48, 60 meses) somente quando quantidadeItem <= 1 (ou undefined)
+  if (quantidadeItem === undefined || quantidadeItem <= 1) {
+    const ehUnidadeGlobalOuIndefinida =
+      !u ||
+      /^(?:lote|grupo|global|servico|servicos|sv|unidade|un|unid|contrato|conjunto)$/.test(u);
+    if (ehUnidadeGlobalOuIndefinida) {
+      const mPluri = t.match(
+        /\b(?:valor|montante|contrato|periodo|vigencia|prazo|global|total)[^.!?;]{0,40}\b(24|30|36|48|60)\s*meses\b|\b(24|30|36|48|60)\s*meses\b[^.!?;]{0,40}\b(?:global|total|contrato)\b/
+      );
+      if (mPluri) {
+        const mesesNum = Number(mPluri[1] || mPluri[2]);
+        if ([24, 30, 36, 48, 60].includes(mesesNum)) {
+          return mesesNum;
+        }
+      }
+    }
+  }
+
   // Padrão default: mensal ou unitário
   return 1;
 }
 
 /**
- * Calcula o preço unitário normalizado com salvaguardas contra dupla divisão e gera a fórmula auditável
+ * Calcula o preço unitário normalizado com salvaguardas contra dupla divisão,
+ * detecção de lote global/unidade incompatível e suporte à base de comparação (Mensal/Anual/Bruto).
  */
 export function calcularPrecoNormalizado(
   dados: DadosCalculoNormalizacao
@@ -359,9 +435,11 @@ export function calcularPrecoNormalizado(
     unidadeMedidaItem,
     quantidadeItem,
     modoNormalizacao,
+    baseComparacao = BASE_COMPARACAO_MENSAL,
   } = dados;
 
   const textoCompleto = `${descricaoItem || ""} ${informacaoComplementar || ""}`.trim();
+  const uNorm = limparUnidadeMedida(unidadeMedidaItem);
 
   // 1. Resolver modo efetivo
   const modoEfetivo: ModoNormalizacaoPreco =
@@ -369,8 +447,8 @@ export function calcularPrecoNormalizado(
       ? detectarModoNormalizacaoSugerido(textoCompleto)
       : modoNormalizacao;
 
-  // 2. Modo desativado -> não calcula
-  if (modoEfetivo === MODO_NORMALIZACAO_DESATIVADO) {
+  // 2. Modo desativado ou Base Bruta -> preserva valor nominal da ARP
+  if (modoEfetivo === MODO_NORMALIZACAO_DESATIVADO || baseComparacao === BASE_COMPARACAO_BRUTO) {
     return {
       valorNormalizado: valorHomologado,
       valorOriginal: valorHomologado,
@@ -380,23 +458,20 @@ export function calcularPrecoNormalizado(
       normalizado: false,
       quantitativoDetectado: null,
       mesesDetectados: 1,
+      periodicidadeDetectada: ehUnidadeMensalSimples(uNorm) ? "mensal" : "indeterminada",
     };
   }
 
-  // 3. Unidade de referência alvo e nomes
-  const unidadeRef =
-    modoEfetivo === MODO_NORMALIZACAO_POSTO ? "R$/mês/posto" : "R$/mês/veículo";
-  const nomeUnidadeSingular = modoEfetivo === MODO_NORMALIZACAO_POSTO ? "posto" : "veículo";
+  const sufixoUnidade = modoEfetivo === MODO_NORMALIZACAO_POSTO ? "posto" : "veículo";
   const nomeUnidadePlural = modoEfetivo === MODO_NORMALIZACAO_POSTO ? "postos" : "veículos";
+  const ehBaseAnual = baseComparacao === BASE_COMPARACAO_ANUAL;
+  const unidadeRef = ehBaseAnual
+    ? `R$/ano/${sufixoUnidade}`
+    : `R$/mês/${sufixoUnidade}`;
 
-  // 4. Extrair quantitativo de unidades
-  const quantitativo = extrairQuantitativoUnidades(textoCompleto, modoEfetivo);
-
-  // 5. Detectar meses do período contratual
-  const meses = detectarMesesPeriodo(textoCompleto, unidadeMedidaItem, quantidadeItem);
-
-  // 6. Se quantitativo não foi informado na ARP, mantém valor original e marca status
-  if (quantitativo === null) {
+  // 3. Verificar unidade incompatível (Diária, KM, Hora) — nunca fabricar conversão por 30 dias/etc.
+  const incomp = detectarUnidadeIncompativel(uNorm);
+  if (incomp.incompativel) {
     return {
       valorNormalizado: valorHomologado,
       valorOriginal: valorHomologado,
@@ -405,17 +480,29 @@ export function calcularPrecoNormalizado(
       formula: "",
       normalizado: false,
       quantitativoDetectado: null,
-      mesesDetectados: meses,
-      quantitativoStatus: "não informado",
+      mesesDetectados: 1,
+      unidadeIncompativel: true,
+      requerQuarentena: true,
+      periodicidadeDetectada: incomp.tipo,
+      motivoQuarentena: `Unidade da ARP (${unidadeMedidaItem || incomp.rotulo}) incompatível com base ${ehBaseAnual ? "anual" : "mensal"} — isolado em Quarentena para conferência`,
     };
   }
 
-  // 7. Salvaguardas contra dupla divisão de unidades
-  let divisorUnidades = quantitativo;
+  // 4. Extrair quantitativo de unidades e periodicidade em meses
+  const quantitativo = extrairQuantitativoUnidades(textoCompleto, modoEfetivo);
+  const meses = detectarMesesPeriodo(textoCompleto, unidadeMedidaItem, quantidadeItem);
+  const periodicidadeDetectada: PeriodicidadeDetectada =
+    meses === 12
+      ? "anual"
+      : meses > 12
+      ? "plurianual"
+      : ehUnidadeMensalSimples(uNorm)
+      ? "mensal"
+      : "indeterminada";
 
-  const uNorm = unidadeMedidaItem ? removerAcentos(unidadeMedidaItem).trim() : "";
+  // 5. Salvaguardas contra dupla divisão de unidades
+  let divisorUnidades = quantitativo ?? 1;
 
-  // Salvaguarda A: unidade de medida já é Posto ou Veículo individual
   const unidadeJaEhPosto =
     modoEfetivo === MODO_NORMALIZACAO_POSTO &&
     /^(?:posto|postos|vigilante|vigilantes|porteiro|porteiros|agente|agentes|vigia|vigias)$/.test(
@@ -428,38 +515,36 @@ export function calcularPrecoNormalizado(
       uNorm
     );
 
-  // Unidade já expressa formato composto por posto-mês ou veículo-mês
-  const unidadeJaEhComposta =
-    uNorm.includes("posto/mes") ||
-    uNorm.includes("posto-mes") ||
-    uNorm.includes("posto mes") ||
-    uNorm.includes("veiculo/mes") ||
-    uNorm.includes("veiculo-mes") ||
-    uNorm.includes("veiculo mes");
+  const unidadeJaEhComposta = ehUnidadeCompostaMensal(uNorm);
 
   if (unidadeJaEhPosto || unidadeJaEhVeiculo || unidadeJaEhComposta) {
     divisorUnidades = 1;
   }
 
-  // Salvaguarda B: quantidadeItem ou quantidadeHomologada no PNCP já é igual ao quantitativo detectado (N)
-  // O órgão já cadastrou o item como N unidades e o valor homologado já é de 1 unidade individual
-  if (
-    (quantidadeItem !== undefined && quantidadeItem === quantitativo) ||
-    (quantidadeHomologada !== undefined && quantidadeHomologada === quantitativo)
-  ) {
-    divisorUnidades = 1;
+  // Salvaguarda B: quantidadeItem/quantidadeHomologada == N OU representa N × meses (ex.: 5 veículos × 12 meses = 60)
+  if (quantitativo !== null && quantitativo > 1) {
+    const ehMultiploAnualOuContrato = (q?: number): boolean => {
+      if (q === undefined || !Number.isFinite(q) || q <= 0) return false;
+      if (q === quantitativo) return true;
+      if (q >= 12 && q % quantitativo === 0) return true;
+      if (ehUnidadeMensalSimples(uNorm) && q >= quantitativo * 6) return true;
+      return false;
+    };
+
+    if (ehMultiploAnualOuContrato(quantidadeItem) || ehMultiploAnualOuContrato(quantidadeHomologada)) {
+      divisorUnidades = 1;
+    }
   }
 
-  // Se quantitativo for 1, divisor é 1
   if (quantitativo === 1) {
     divisorUnidades = 1;
   }
 
-  // 8. Divisor total combinado (unidades × meses)
-  const divisorTotal = divisorUnidades * meses;
+  // 6. Divisor para chegar à base mensal unitária
+  const divisorParaMensal = divisorUnidades * meses;
 
-  // Se o divisor total for 1, o valor já é unitário mensal -> não há divisão a ser feita
-  if (divisorTotal === 1) {
+  // Caso base anual e já está anualizado (meses === 12 e divisorUnidades === 1) -> preserva valor anual sem dividir e multiplicar
+  if (ehBaseAnual && meses === 12 && divisorUnidades === 1) {
     return {
       valorNormalizado: valorHomologado,
       valorOriginal: valorHomologado,
@@ -469,34 +554,94 @@ export function calcularPrecoNormalizado(
       normalizado: false,
       quantitativoDetectado: quantitativo,
       mesesDetectados: meses,
+      quantitativoStatus: quantitativo === null ? "não informado" : undefined,
+      periodicidadeDetectada,
     };
   }
 
-  // 9. Cálculo matemático do valor normalizado
-  const valorCalc = valorHomologado / divisorTotal;
-  const valorNormalizado = Math.round(valorCalc * 100) / 100;
-
-  // 10. Formatação textual da fórmula auditável da Lei 14.133/2021
-  const strOriginal = formatarBRL(valorHomologado);
-  const strNormalizado = formatarBRL(valorNormalizado);
-
+  // 7. Cálculo para base mensal (ou intermediário mensal quando base = anual)
+  let valorMensalUnitario = valorHomologado;
+  let houveNormalizacao = false;
   let formula = "";
-  if (meses > 1 && divisorUnidades > 1) {
-    formula = `${strOriginal} ÷ (${meses} m × ${divisorUnidades} ${nomeUnidadePlural}) = ${strNormalizado}/mês/${nomeUnidadeSingular}`;
-  } else if (divisorUnidades > 1) {
-    formula = `${strOriginal} ÷ ${divisorUnidades} ${nomeUnidadePlural} = ${strNormalizado}/mês/${nomeUnidadeSingular}`;
-  } else if (meses > 1) {
-    formula = `${strOriginal} ÷ ${meses} m = ${strNormalizado}/mês/${nomeUnidadeSingular}`;
+
+  const strOriginal = formatarBRL(valorHomologado);
+
+  if (divisorParaMensal > 1) {
+    valorMensalUnitario = Math.round((valorHomologado / divisorParaMensal) * 100) / 100;
+    houveNormalizacao = true;
+    const strMensal = formatarBRL(valorMensalUnitario);
+    if (meses > 1 && divisorUnidades > 1) {
+      formula = `${strOriginal} ÷ (${meses} m × ${divisorUnidades} ${nomeUnidadePlural}) = ${strMensal}/mês/${sufixoUnidade}`;
+    } else if (divisorUnidades > 1) {
+      formula = `${strOriginal} ÷ ${divisorUnidades} ${nomeUnidadePlural} = ${strMensal}/mês/${sufixoUnidade}`;
+    } else if (meses > 1) {
+      formula = `${strOriginal} ÷ ${meses} m = ${strMensal}/mês/${sufixoUnidade}`;
+    }
+  }
+
+  let valorFinal = valorMensalUnitario;
+  if (ehBaseAnual) {
+    valorFinal = Math.round(valorMensalUnitario * 12 * 100) / 100;
+    const strAnual = formatarBRL(valorFinal);
+    if (houveNormalizacao) {
+      formula = `${formula} × 12 m = ${strAnual}/ano/${sufixoUnidade}`;
+    } else {
+      formula = `${strOriginal}/mês × 12 m = ${strAnual}/ano/${sufixoUnidade}`;
+      houveNormalizacao = true;
+    }
+  }
+
+  // 8. Detecção rigorosa de Lote Global / Preço Agrupado não decomponível pela API
+  const textoNorm = removerAcentos(textoCompleto);
+  const unidadeIndicaLote = /^(?:lote|grupo|global|conjunto)$/.test(uNorm);
+  const unidadeGenericaComQtdUm =
+    (!uNorm || /^(?:unidade|un|unid|servico|servicos|sv)$/.test(uNorm)) &&
+    (quantidadeItem === undefined || quantidadeItem <= 1);
+  const textoIndicaLoteOuVariosItens =
+    /\blote\s*\d+\b/.test(textoNorm) ||
+    /\bgrupo\s*\d+\b/.test(textoNorm) ||
+    /\bvalor\s+global\b/.test(textoNorm);
+  const valorSuspeitoMuitoAlto =
+    (modoEfetivo === MODO_NORMALIZACAO_VEICULO && valorMensalUnitario > 100000) ||
+    (modoEfetivo === MODO_NORMALIZACAO_POSTO && valorMensalUnitario > 200000);
+
+  const ehLoteGlobal =
+    !houveNormalizacao &&
+    (unidadeIndicaLote ||
+      (unidadeGenericaComQtdUm && (textoIndicaLoteOuVariosItens || valorSuspeitoMuitoAlto)));
+
+  if (ehLoteGlobal) {
+    return {
+      valorNormalizado: valorFinal,
+      valorOriginal: valorHomologado,
+      unidadeOriginal: unidadeMedidaItem || "não informado",
+      unidadeReferencia: unidadeRef,
+      formula: "",
+      normalizado: false,
+      quantitativoDetectado: quantitativo,
+      mesesDetectados: meses,
+      quantitativoStatus: quantitativo === null ? "não informado" : undefined,
+      ehLoteGlobal: true,
+      requerQuarentena: true,
+      periodicidadeDetectada: "global",
+      motivoQuarentena:
+        "Lote global ou valor agrupado sem detalhamento unitário na API — requer auditoria no PDF da ARP",
+    };
   }
 
   return {
-    valorNormalizado,
+    valorNormalizado: valorFinal,
     valorOriginal: valorHomologado,
     unidadeOriginal: unidadeMedidaItem || "não informado",
     unidadeReferencia: unidadeRef,
     formula,
-    normalizado: true,
+    normalizado: houveNormalizacao,
     quantitativoDetectado: quantitativo,
     mesesDetectados: meses,
+    quantitativoStatus: quantitativo === null ? "não informado" : undefined,
+    ehLoteGlobal: false,
+    unidadeIncompativel: false,
+    requerQuarentena: false,
+    periodicidadeDetectada,
   };
 }

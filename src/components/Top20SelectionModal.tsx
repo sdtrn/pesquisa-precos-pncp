@@ -19,11 +19,16 @@ import {
   Tag,
   DollarSign,
   ShieldCheck,
+  FileSearch,
+  Loader2,
+  StopCircle,
+  Check,
 } from "lucide-react";
 import type {
   ItemCandidato,
   EstatisticasPrecos,
   CriterioClassificacao,
+  StatusValidacaoCgm,
 } from "@/lib/domain/types";
 import {
   calcularEstatisticasPrecos,
@@ -38,12 +43,61 @@ interface Top20SelectionModalProps {
   isOpen: boolean;
   onClose: () => void;
   candidatosTop20: ItemCandidato[];
+  itensQuarentena?: ItemCandidato[];
   selectedKeys: Set<string>;
   onChangeSelectedKeys: (next: Set<string>) => void;
   incluirClasseB: boolean;
   onChangeIncluirClasseB: (val: boolean) => void;
   totalClasseBDisponiveis: number;
   criterioClassificacao?: CriterioClassificacao;
+  isAuditingPdfs?: boolean;
+  auditProgress?: { done: number; total: number; currentArp?: string } | null;
+  onAuditarItensPdf?: (itens: ItemCandidato[], forcarReauditoria?: boolean) => Promise<void>;
+  onPararAuditoriaPdf?: () => void;
+  onValidarManualmenteItem?: (
+    item: ItemCandidato,
+    dados: {
+      valorUnitario: number;
+      numeroArpOficial: string;
+      paginaPdf?: number;
+      justificativa: string;
+    }
+  ) => void;
+}
+
+export function renderBadgeStatusCgm(status?: StatusValidacaoCgm) {
+  switch (status) {
+    case "verificado_pdf":
+      return {
+        label: "Verificado no PDF",
+        cls: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30",
+      };
+    case "corrigido_pdf":
+      return {
+        label: "Corrigido pelo PDF",
+        cls: "bg-sky-500/15 text-sky-800 dark:text-sky-200 border-sky-500/30",
+      };
+    case "validado_manual":
+      return {
+        label: "Validado Manualmente",
+        cls: "bg-violet-500/15 text-violet-800 dark:text-violet-300 border-violet-500/30",
+      };
+    case "confirmado_api":
+      return {
+        label: "Confirmado na API",
+        cls: "bg-cyan-500/10 text-cyan-800 dark:text-cyan-300 border-cyan-500/25",
+      };
+    case "quarentena":
+      return {
+        label: "Quarentena",
+        cls: "bg-rose-500/15 text-rose-800 dark:text-rose-300 border-rose-500/30",
+      };
+    default:
+      return {
+        label: "Pendente PDF",
+        cls: "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25",
+      };
+  }
 }
 
 function formatBRL(val: number): string {
@@ -59,19 +113,31 @@ export function Top20SelectionModal({
   isOpen,
   onClose,
   candidatosTop20,
+  itensQuarentena = [],
   selectedKeys,
   onChangeSelectedKeys,
   incluirClasseB,
   onChangeIncluirClasseB,
   totalClasseBDisponiveis,
   criterioClassificacao = "menor_preco",
+  isAuditingPdfs = false,
+  auditProgress = null,
+  onAuditarItensPdf,
+  onPararAuditoriaPdf,
+  onValidarManualmenteItem,
 }: Top20SelectionModalProps) {
+  const [abaAtiva, setAbaAtiva] = useState<"ranking" | "quarentena">("ranking");
   const [buscaTexto, setBuscaTexto] = useState("");
   const [filtroUf, setFiltroUf] = useState("TODAS");
   const [filtroEsfera, setFiltroEsfera] = useState("TODAS");
   const [precoMin, setPrecoMin] = useState("");
   const [precoMax, setPrecoMax] = useState("");
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set());
+  const [manualEditKey, setManualEditKey] = useState<string | null>(null);
+  const [manualValor, setManualValor] = useState("");
+  const [manualArp, setManualArp] = useState("");
+  const [manualPagina, setManualPagina] = useState("");
+  const [manualJustificativa, setManualJustificativa] = useState("");
 
   const toggleExpandItem = (key: string) => {
     setExpandedKeys((prev) => {
@@ -209,7 +275,57 @@ export function Top20SelectionModal({
           </button>
         </div>
 
+        {/* Tabs & Live PDF Audit Banner */}
+        <div className="px-4 pt-3 bg-slate-900/[0.02] dark:bg-white/[0.02] border-b border-slate-900/[0.08] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAbaAtiva("ranking")}
+              className={`px-3.5 py-2 text-xs font-bold border-b-2 transition-colors ${
+                abaAtiva === "ranking"
+                  ? "border-sky-600 text-sky-800 dark:text-sky-200"
+                  : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400"
+              }`}
+            >
+              Ranking Principal ({candidatosTop20.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setAbaAtiva("quarentena")}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold border-b-2 transition-colors ${
+                abaAtiva === "quarentena"
+                  ? "border-rose-600 text-rose-700 dark:text-rose-300"
+                  : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400"
+              }`}
+            >
+              <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+              <span>Quarentena / Conferência Manual ({itensQuarentena.length})</span>
+            </button>
+          </div>
+
+          {isAuditingPdfs && auditProgress && (
+            <div className="mb-1.5 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/30 text-[11px] font-semibold text-sky-900 dark:text-sky-200">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-600 dark:text-cyan-400" />
+              <span>
+                Auditando PDFs ({auditProgress.done}/{auditProgress.total})
+                {auditProgress.currentArp ? ` • ${auditProgress.currentArp}` : ""}
+              </span>
+              {onPararAuditoriaPdf && (
+                <button
+                  type="button"
+                  onClick={onPararAuditoriaPdf}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-500/25"
+                >
+                  <StopCircle className="w-3 h-3" />
+                  <span>Parar</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
         {/* Controls & Filters Toolbar */}
+        {abaAtiva === "ranking" && (
         <div className="p-4 bg-slate-900/[0.02] dark:bg-white/[0.02] border-b border-slate-900/[0.08] dark:border-white/[0.08] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-1.5">
@@ -279,6 +395,31 @@ export function Top20SelectionModal({
                 <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                 <span>Sugerir Saneamento Estatístico (IQR)</span>
               </button>
+
+              {onAuditarItensPdf && (
+                <button
+                  type="button"
+                  disabled={isAuditingPdfs || selectedKeys.size === 0}
+                  onClick={() => {
+                    const pendentes = candidatosTop20.filter(
+                      (c) =>
+                        selectedKeys.has(chaveItemUnica(c)) &&
+                        c.status_validacao_cgm !== "verificado_pdf" &&
+                        c.status_validacao_cgm !== "corrigido_pdf"
+                    );
+                    const alvo =
+                      pendentes.length > 0
+                        ? pendentes
+                        : candidatosTop20.filter((c) => selectedKeys.has(chaveItemUnica(c)));
+                    void onAuditarItensPdf(alvo);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-900 dark:text-emerald-300 border border-emerald-500/30 disabled:opacity-50 transition-colors"
+                  title="Executa conferência nos PDFs oficiais das ARPs selecionadas"
+                >
+                  <FileSearch className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>Auditar Selecionados no PDF</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -341,10 +482,170 @@ export function Top20SelectionModal({
             </div>
           </div>
         </div>
+        )}
 
         {/* Table Body */}
         <div className="overflow-y-auto flex-1 p-4">
-          {candidatosFiltrados.length === 0 ? (
+          {abaAtiva === "quarentena" ? (
+            itensQuarentena.length === 0 ? (
+              <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                Nenhum item em Quarentena. Todos os registros encontrados passaram na triagem CGM.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-900 dark:text-rose-200">
+                  <div>
+                    <strong>Quarentena CGM:</strong> Estes itens estão fora do ranking principal e da média porque contêm Lote Global, unidade incompatível (Diária/KM/Hora) ou licitação com múltiplas ARPs sem vínculo comprovado. Audite no PDF ou valide manualmente com página e justificativa para promovê-los.
+                  </div>
+                  {onAuditarItensPdf && (
+                    <button
+                      type="button"
+                      disabled={isAuditingPdfs}
+                      onClick={() => void onAuditarItensPdf(itensQuarentena.slice(0, 20))}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:brightness-105 disabled:opacity-50"
+                    >
+                      <FileSearch className="w-3.5 h-3.5" />
+                      <span>Auditar Quarentena no PDF</span>
+                    </button>
+                  )}
+                </div>
+
+                {itensQuarentena.map((item) => {
+                  const qKey = chaveItemUnica(item);
+                  const isEditing = manualEditKey === qKey;
+                  return (
+                    <div
+                      key={qKey}
+                      className="p-4 rounded-2xl border border-rose-500/25 bg-white/80 dark:bg-slate-950/50 space-y-2.5 text-xs"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="space-y-1 max-w-3xl">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="px-2 py-0.5 rounded-md font-mono font-bold text-[11px] bg-rose-500/15 text-rose-800 dark:text-rose-300 border border-rose-500/30">
+                              Quarentena
+                            </span>
+                            <span className="font-mono font-bold text-slate-900 dark:text-white">
+                              {item.numero_arp_licitacao} • Item {item.numero_item_lote}
+                            </span>
+                            <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
+                              API: {formatValorOuTaxa(item.valor_api_pncp ?? item.valor_unitario, criterioClassificacao)} ({item.unidade_fornecimento})
+                            </span>
+                          </div>
+                          <p className="font-medium text-slate-900 dark:text-white">
+                            {item.descricao_objeto}
+                          </p>
+                          <p className="text-[11px] text-rose-700 dark:text-rose-300 font-semibold">
+                            Motivo: {item.motivo_quarentena || "Requer conferência documental no PDF"}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {item.orgao_gerenciador_uf} • Fornecedor: {item.fornecedor}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          {item.link_ata_pncp && (
+                            <a
+                              href={item.link_ata_pncp}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="btn-glass inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold"
+                            >
+                              <span>PNCP</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+                          {onAuditarItensPdf && (
+                            <button
+                              type="button"
+                              disabled={isAuditingPdfs}
+                              onClick={() => void onAuditarItensPdf([item], true)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 disabled:opacity-50"
+                            >
+                              <FileSearch className="w-3.5 h-3.5" />
+                              <span>Auditar PDF</span>
+                            </button>
+                          )}
+                          {onValidarManualmenteItem && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isEditing) {
+                                  setManualEditKey(null);
+                                } else {
+                                  setManualEditKey(qKey);
+                                  setManualValor(String(item.valor_unitario || ""));
+                                  setManualArp(item.numero_arp_oficial || item.numero_arp_licitacao);
+                                  setManualPagina(String(item.evidencia_pdf?.pagina || ""));
+                                  setManualJustificativa("");
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-violet-500/15 text-violet-800 dark:text-violet-300 border border-violet-500/30 hover:bg-violet-500/25"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Validar Manualmente</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {isEditing && onValidarManualmenteItem && (
+                        <div className="pt-3 border-t border-slate-900/10 dark:border-white/10 grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={manualValor}
+                            onChange={(e) => setManualValor(e.target.value)}
+                            placeholder="Valor unitário (R$)"
+                            className="input-glass px-2.5 py-1.5 rounded-xl text-xs font-mono"
+                          />
+                          <input
+                            type="text"
+                            value={manualArp}
+                            onChange={(e) => setManualArp(e.target.value)}
+                            placeholder="Nº oficial ARP (ex: 15/2026)"
+                            className="input-glass px-2.5 py-1.5 rounded-xl text-xs font-mono"
+                          />
+                          <input
+                            type="number"
+                            value={manualPagina}
+                            onChange={(e) => setManualPagina(e.target.value)}
+                            placeholder="Pág. PDF (opcional)"
+                            className="input-glass px-2.5 py-1.5 rounded-xl text-xs font-mono"
+                          />
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={manualJustificativa}
+                              onChange={(e) => setManualJustificativa(e.target.value)}
+                              placeholder="Justificativa CGM..."
+                              className="input-glass flex-1 px-2.5 py-1.5 rounded-xl text-xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const v = Number(manualValor);
+                                if (!Number.isFinite(v) || v <= 0 || !manualJustificativa.trim()) return;
+                                onValidarManualmenteItem(item, {
+                                  valorUnitario: v,
+                                  numeroArpOficial: manualArp.trim() || item.numero_arp_licitacao,
+                                  paginaPdf: manualPagina ? Number(manualPagina) : undefined,
+                                  justificativa: manualJustificativa.trim(),
+                                });
+                                setManualEditKey(null);
+                              }}
+                              className="btn-ocean-primary px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap"
+                            >
+                              Promover
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )
+          ) : candidatosFiltrados.length === 0 ? (
             <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
               Nenhum item encontrado com os filtros aplicados.
             </div>
@@ -436,35 +737,54 @@ export function Top20SelectionModal({
                             </span>
                           </td>
                           <td className="py-2.5 px-3 text-right font-mono font-bold tabular-nums whitespace-nowrap text-slate-900 dark:text-white">
-                            <div className="flex items-center justify-end gap-1.5">
-                              {item.normalizado && (
-                                <span
-                                  title={
-                                    item.formula_normalizacao
-                                      ? `Cálculo normalizado (Lei 14.133/2021):\n${item.formula_normalizacao}\nOriginal: ${item.valor_original !== undefined ? formatBRL(item.valor_original) : "não informado"}`
-                                      : `Preço normalizado. Original: ${item.valor_original !== undefined ? formatBRL(item.valor_original) : "não informado"}`
-                                  }
-                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-sky-500/15 text-sky-800 dark:text-sky-200 border border-sky-500/25 cursor-help"
-                                >
-                                  <Calculator className="w-3 h-3 shrink-0" />
-                                  <span className="hidden sm:inline">Norm.</span>
+                            <div className="flex flex-col items-end gap-0.5">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {item.normalizado && (
+                                  <span
+                                    title={
+                                      item.formula_normalizacao
+                                        ? `Cálculo normalizado (Lei 14.133/2021):\n${item.formula_normalizacao}\nOriginal: ${item.valor_original !== undefined ? formatBRL(item.valor_original) : "não informado"}`
+                                        : `Preço normalizado. Original: ${item.valor_original !== undefined ? formatBRL(item.valor_original) : "não informado"}`
+                                    }
+                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-sky-500/15 text-sky-800 dark:text-sky-200 border border-sky-500/25 cursor-help"
+                                  >
+                                    <Calculator className="w-3 h-3 shrink-0" />
+                                    <span className="hidden sm:inline">Norm.</span>
+                                  </span>
+                                )}
+                                {isOutlier && (
+                                  <span
+                                    title={
+                                      criterioClassificacao === "maior_desconto"
+                                        ? "Taxa apontada como potencialmente discrepante (Outlier IQR)"
+                                        : "Preço apontado como potencialmente discrepante (Outlier IQR / Mediana)"
+                                    }
+                                    className="text-amber-500"
+                                  >
+                                    <AlertTriangle className="w-3.5 h-3.5" />
+                                  </span>
+                                )}
+                                <span>
+                                  {formatValorOuTaxa(item.valor_unitario, criterioClassificacao)}
+                                </span>
+                              </div>
+                              {(() => {
+                                const b = renderBadgeStatusCgm(item.status_validacao_cgm);
+                                return (
+                                  <span
+                                    className={`inline-block px-1.5 py-0.2 rounded text-[9px] font-sans font-semibold border ${b.cls}`}
+                                    title={item.evidencia_pdf?.trecho || b.label}
+                                  >
+                                    {b.label}
+                                    {item.evidencia_pdf?.pagina ? ` (p.${item.evidencia_pdf.pagina})` : ""}
+                                  </span>
+                                );
+                              })()}
+                              {item.divergencia_api_pdf && item.valor_api_pncp !== undefined && (
+                                <span className="text-[9px] font-sans text-sky-700 dark:text-sky-300">
+                                  API: {formatValorOuTaxa(item.valor_api_pncp, criterioClassificacao)}
                                 </span>
                               )}
-                              {isOutlier && (
-                                <span
-                                  title={
-                                    criterioClassificacao === "maior_desconto"
-                                      ? "Taxa apontada como potencialmente discrepante (Outlier IQR)"
-                                      : "Preço apontado como potencialmente discrepante (Outlier IQR / Mediana)"
-                                  }
-                                  className="text-amber-500"
-                                >
-                                  <AlertTriangle className="w-3.5 h-3.5" />
-                                </span>
-                              )}
-                              <span>
-                                {formatValorOuTaxa(item.valor_unitario, criterioClassificacao)}
-                              </span>
                             </div>
                           </td>
                           <td className="py-2.5 px-2 text-center font-mono">
@@ -739,23 +1059,50 @@ export function Top20SelectionModal({
 
                                   {/* Bloco 6 */}
                                   <div className="space-y-1.5 md:col-span-2 lg:col-span-2 bg-sky-500/[0.06] dark:bg-sky-500/[0.08] p-3.5 rounded-xl border border-sky-500/20">
-                                    <div className="flex items-center gap-1.5 font-semibold text-sky-900 dark:text-sky-200 text-[11px] uppercase tracking-wide">
-                                      <Calculator className="w-3.5 h-3.5" />
-                                      <span>Memória de Cálculo e Normalização (Lei nº 14.133/2021)</span>
+                                    <div className="flex items-center justify-between gap-2">
+                                      <div className="flex items-center gap-1.5 font-semibold text-sky-900 dark:text-sky-200 text-[11px] uppercase tracking-wide">
+                                        <Calculator className="w-3.5 h-3.5" />
+                                        <span>Memória de Cálculo e Trilha CGM (API × PDF)</span>
+                                      </div>
+                                      {onAuditarItensPdf && (
+                                        <button
+                                          type="button"
+                                          disabled={isAuditingPdfs}
+                                          onClick={() => void onAuditarItensPdf([item], true)}
+                                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 disabled:opacity-50"
+                                        >
+                                          <FileSearch className="w-3 h-3" />
+                                          <span>Reauditar PDF</span>
+                                        </button>
+                                      )}
                                     </div>
                                     {item.normalizado && item.formula_normalizacao ? (
                                       <div className="space-y-1">
                                         <p className="font-mono text-xs text-sky-950 dark:text-sky-100 bg-white/80 dark:bg-slate-950/60 p-2 rounded-lg border border-sky-500/20">
                                           {item.formula_normalizacao}
                                         </p>
-                                        <p className="text-[11px] text-sky-800 dark:text-sky-300">
-                                          Preço padronizado para comparação isonômica com base no quantitativo e período da contratação pública.
-                                        </p>
                                       </div>
                                     ) : (
                                       <p className="text-slate-600 dark:text-slate-400 italic">
                                         Item não exigiu normalização matemática de preços; valor homologado na ARP já corresponde à unidade padrão.
                                       </p>
+                                    )}
+                                    {(item.valor_api_pncp !== undefined || item.evidencia_pdf) && (
+                                      <div className="pt-1.5 border-t border-sky-500/15 text-[11px] space-y-0.5 text-slate-700 dark:text-slate-300">
+                                        {item.valor_api_pncp !== undefined && (
+                                          <p>
+                                            Valor Bruto API PNCP: <strong className="font-mono">{formatBRL(item.valor_api_pncp)}</strong>
+                                            {item.valor_pdf_arp !== undefined && (
+                                              <> • Valor Comprovado PDF: <strong className="font-mono">{formatBRL(item.valor_pdf_arp)}</strong></>
+                                            )}
+                                          </p>
+                                        )}
+                                        {item.evidencia_pdf?.trecho && (
+                                          <p className="text-[10px] italic text-slate-600 dark:text-slate-400">
+                                            Evidência ({item.evidencia_pdf.fonte}{item.evidencia_pdf.pagina ? `, pág. ${item.evidencia_pdf.pagina}` : ""}): “{item.evidencia_pdf.trecho}”
+                                          </p>
+                                        )}
+                                      </div>
                                     )}
                                   </div>
 

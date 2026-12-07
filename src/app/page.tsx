@@ -15,6 +15,9 @@ import { ConsolidatedReportPanel } from "@/components/ConsolidatedReportPanel";
 import { HistoryDrawer } from "@/components/HistoryDrawer";
 import { usePncpTheme } from "@/components/usePncpTheme";
 import {
+  AUDIT_RISK_TOP_AUTO,
+  AUDIT_TOP_N_AUTO,
+  BASE_COMPARACAO_MENSAL,
   ESCOPO_TODOS,
   ESCOPO_POR_REGIAO,
   STATUS_VIGENTES,
@@ -24,14 +27,19 @@ import {
   TOP_N_ITENS_JANELA,
 } from "@/data/constants";
 import type {
+  BaseComparacaoPreco,
   CriterioClassificacao,
+  ItemCandidato,
   ModoNormalizacaoPreco,
   RequisitoMinimo,
   ParametrosPipeline,
   ResultadoPesquisa,
   RegistroHistoricoPesquisa,
 } from "@/lib/domain/types";
-import { selecionarTodosItensOrdenados } from "@/lib/domain/selection";
+import {
+  selecionarItensQuarentena,
+  selecionarTodosItensOrdenados,
+} from "@/lib/domain/selection";
 import {
   gerarTermosBusca,
   extrairRequisitosMinimos,
@@ -87,6 +95,8 @@ export default function HomePage() {
     useState<CriterioClassificacao>(CRITERIO_MENOR_PRECO);
   const [modoNormalizacao, setModoNormalizacao] =
     useState<ModoNormalizacaoPreco>(MODO_NORMALIZACAO_AUTO);
+  const [baseComparacao, setBaseComparacao] =
+    useState<BaseComparacaoPreco>(BASE_COMPARACAO_MENSAL);
   const [statusArp, setStatusArp] = useState<string>(STATUS_VIGENTES);
   const [tipoData, setTipoData] = useState<string>(DATA_VIGENCIA);
   const [dataInicial, setDataInicial] = useState<string>("");
@@ -110,6 +120,12 @@ export default function HomePage() {
     undefined
   );
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [isAuditingPdfs, setIsAuditingPdfs] = useState<boolean>(false);
+  const [auditProgress, setAuditProgress] = useState<{
+    done: number;
+    total: number;
+    currentArp?: string;
+  } | null>(null);
 
   // Modals & Drawers
   const [showTop20Modal, setShowTop20Modal] = useState<boolean>(false);
@@ -119,6 +135,7 @@ export default function HomePage() {
   const [historico, setHistorico] = useState<RegistroHistoricoPesquisa[]>([]);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const auditAbortRef = useRef<AbortController | null>(null);
 
   // Initialize dates, load history & verify user session on mount
   useEffect(() => {
@@ -176,7 +193,10 @@ export default function HomePage() {
 
   const handleResetSearch = () => {
     abortControllerRef.current?.abort();
+    auditAbortRef.current?.abort();
     setIsSearching(false);
+    setIsAuditingPdfs(false);
+    setAuditProgress(null);
     setProgresso(null);
     setErroPesquisa(null);
     setSavedNotice(null);
@@ -189,6 +209,7 @@ export default function HomePage() {
     setDescricaoObjeto("");
     setCriterioClassificacao(CRITERIO_MENOR_PRECO);
     setModoNormalizacao(MODO_NORMALIZACAO_AUTO);
+    setBaseComparacao(BASE_COMPARACAO_MENSAL);
     setTermosBusca([]);
     setRequisitos([]);
     setShowRequirementsPanel(false);
@@ -212,6 +233,11 @@ export default function HomePage() {
       criterioClassificacao
     );
   }, [resultado, incluirClasseB, criterioClassificacao]);
+
+  const itensQuarentenaAtivos = useMemo(() => {
+    if (!resultado) return [];
+    return selecionarItensQuarentena(resultado.itens_candidatos, true);
+  }, [resultado]);
 
   const totalClasseBDisponiveis = useMemo(() => {
     if (!resultado) return 0;
@@ -254,8 +280,188 @@ export default function HomePage() {
     );
   }, [itensSelecionados, criterioClassificacao]);
 
+  const executarAuditoriaPdfLote = async (
+    itensAlvo: ItemCandidato[],
+    forcarReauditoria = false,
+    baseOverride?: BaseComparacaoPreco,
+    modoOverride?: ModoNormalizacaoPreco
+  ) => {
+    if (!itensAlvo || itensAlvo.length === 0) return;
+    auditAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    auditAbortRef.current = ctrl;
+    setIsAuditingPdfs(true);
+    setAuditProgress({ done: 0, total: itensAlvo.length });
+
+    try {
+      const res = await fetch("/api/auditar-arp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          itens: itensAlvo,
+          baseComparacao: baseOverride ?? baseComparacao,
+          modoNormalizacao: modoOverride ?? modoNormalizacao,
+          forcarReauditoria,
+        }),
+        signal: ctrl.signal,
+      });
+
+      if (!res.ok || !res.body) return;
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const chunks = buffer.split("\n\n");
+        buffer = chunks.pop() ?? "";
+
+        for (const chunk of chunks) {
+          const line = chunk.trim();
+          if (!line.startsWith("data:")) continue;
+          const jsonStr = line.replace(/^data:\s*/, "");
+          if (!jsonStr) continue;
+          const msg = JSON.parse(jsonStr);
+
+          if (msg.type === "audit_progress") {
+            setAuditProgress({
+              done: Number(msg.done || 0),
+              total: Number(msg.total || itensAlvo.length),
+              currentArp: msg.currentArp,
+            });
+          } else if (msg.type === "item_audited" && msg.itemAtualizado) {
+            const atualizado = msg.itemAtualizado as ItemCandidato;
+            const chaveAntiga = String(msg.chaveAntiga || "");
+            const chaveNova = chaveItemUnica(atualizado);
+
+            setResultado((prev) => {
+              if (!prev) return prev;
+              const novaLista = prev.itens_candidatos.map((it) =>
+                chaveItemUnica(it) === chaveAntiga ? atualizado : it
+              );
+              return { ...prev, itens_candidatos: novaLista };
+            });
+
+            setSelectedKeys((prev) => {
+              const next = new Set(prev);
+              if (atualizado.quarentena) {
+                next.delete(chaveAntiga);
+                next.delete(chaveNova);
+              } else if (next.has(chaveAntiga)) {
+                next.delete(chaveAntiga);
+                next.add(chaveNova);
+              }
+              return next;
+            });
+          }
+        }
+      }
+    } catch {
+      // Cancelado ou erro transitório não bloqueia a sessão
+    } finally {
+      setIsAuditingPdfs(false);
+    }
+  };
+
+  const handlePararAuditoriaPdf = () => {
+    auditAbortRef.current?.abort();
+    setIsAuditingPdfs(false);
+  };
+
+  const handleValidarManualmenteItem = (
+    item: ItemCandidato,
+    dados: {
+      valorUnitario: number;
+      numeroArpOficial: string;
+      paginaPdf?: number;
+      justificativa: string;
+    }
+  ) => {
+    const chaveAntiga = chaveItemUnica(item);
+    const atualizado: ItemCandidato = {
+      ...item,
+      valor_unitario: dados.valorUnitario,
+      valor_pdf_arp: dados.valorUnitario,
+      numero_arp_oficial: dados.numeroArpOficial,
+      numero_arp_licitacao: item.numero_compra_oficial
+        ? `ARP nº ${dados.numeroArpOficial.replace(/^ARP\s+n[º°]\s*/i, "")} — ${item.numero_compra_oficial}`
+        : `ARP nº ${dados.numeroArpOficial.replace(/^ARP\s+n[º°]\s*/i, "")}`,
+      divergencia_api_pdf:
+        item.valor_api_pncp !== undefined &&
+        Math.abs(dados.valorUnitario - item.valor_api_pncp) > 0.01,
+      quarentena: false,
+      motivo_quarentena: undefined,
+      vinculo_arp_confirmado: true,
+      status_validacao_cgm: "validado_manual",
+      evidencia_pdf: {
+        fonte: "manual",
+        pagina: dados.paginaPdf,
+        justificativa_manual: dados.justificativa,
+        auditor_nome: usuarioLogado?.nome,
+        auditado_em: new Date().toISOString(),
+      },
+    };
+    const chaveNova = chaveItemUnica(atualizado);
+
+    setResultado((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        itens_candidatos: prev.itens_candidatos.map((it) =>
+          chaveItemUnica(it) === chaveAntiga ? atualizado : it
+        ),
+      };
+    });
+
+    setSelectedKeys((prev) => {
+      const next = new Set(prev);
+      next.delete(chaveAntiga);
+      next.add(chaveNova);
+      return next;
+    });
+  };
+
+  const handleConfirmarConferenciaManualEmLote = (
+    keys: string[],
+    justificativa: string
+  ) => {
+    const keySet = new Set(keys);
+    setResultado((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        itens_candidatos: prev.itens_candidatos.map((it) => {
+          if (!keySet.has(chaveItemUnica(it))) return it;
+          if (
+            it.status_validacao_cgm === "verificado_pdf" ||
+            it.status_validacao_cgm === "corrigido_pdf"
+          ) {
+            return it;
+          }
+          return {
+            ...it,
+            status_validacao_cgm: "validado_manual",
+            evidencia_pdf: {
+              ...it.evidencia_pdf,
+              fonte: "manual",
+              justificativa_manual: justificativa,
+              auditor_nome: usuarioLogado?.nome,
+              auditado_em: new Date().toISOString(),
+            },
+          };
+        }),
+      };
+    });
+  };
+
   const handleExecuteSearch = async () => {
     if (!descricaoObjeto.trim()) return;
+    auditAbortRef.current?.abort();
+    setIsAuditingPdfs(false);
+    setAuditProgress(null);
     setErroPesquisa(null);
     setSavedNotice(null);
     setIsSearching(true);
@@ -288,6 +494,8 @@ export default function HomePage() {
       escopoOrgaos: escopo,
       criterioClassificacao,
       modoNormalizacao,
+      baseComparacao:
+        modoNormalizacao === "desativado" ? "bruto" : baseComparacao,
       regiaoSelecionada: escopo === ESCOPO_POR_REGIAO ? regiaoFiltro : null,
       apenasMunicipiosBilionarios,
       statusAta: statusArp,
@@ -358,11 +566,42 @@ export default function HomePage() {
               TOP_N_ITENS_JANELA,
               critFinal
             );
+            const quarentenaInicial = selecionarItensQuarentena(
+              finalResult.itens_candidatos,
+              true
+            );
             const initialKeys = initialItens.map((i) => chaveItemUnica(i));
             setSelectedKeys(new Set(initialKeys));
 
-            if (initialItens.length > 0) {
+            if (initialItens.length > 0 || quarentenaInicial.length > 0) {
               setShowTop20Modal(true);
+            }
+
+            // Disparar auditoria automática em PDF em background (não-bloqueante) para os primeiros itens + riscos da Quarentena
+            if (critFinal !== "maior_desconto") {
+              const pendentesTop = initialItens
+                .filter(
+                  (it) =>
+                    it.status_validacao_cgm !== "verificado_pdf" &&
+                    it.status_validacao_cgm !== "corrigido_pdf"
+                )
+                .slice(0, AUDIT_TOP_N_AUTO);
+              const quarentenaPrio = quarentenaInicial
+                .filter(
+                  (it) =>
+                    it.status_validacao_cgm !== "verificado_pdf" &&
+                    it.status_validacao_cgm !== "corrigido_pdf"
+                )
+                .slice(0, AUDIT_RISK_TOP_AUTO);
+              const loteAuto = [...pendentesTop, ...quarentenaPrio].slice(0, 25);
+              if (loteAuto.length > 0) {
+                void executarAuditoriaPdfLote(
+                  loteAuto,
+                  false,
+                  finalResult.base_comparacao_aplicada ?? baseComparacao,
+                  finalResult.modo_normalizacao_aplicado ?? modoNormalizacao
+                );
+              }
             }
 
             if (salvarNoHistorico) {
@@ -408,7 +647,9 @@ export default function HomePage() {
 
   const handleCancelSearch = () => {
     abortControllerRef.current?.abort();
+    auditAbortRef.current?.abort();
     setIsSearching(false);
+    setIsAuditingPdfs(false);
   };
 
   const handleSaveToHistoryManual = async () => {
@@ -636,6 +877,8 @@ export default function HomePage() {
             onChangeCriterioClassificacao={setCriterioClassificacao}
             modoNormalizacao={modoNormalizacao}
             onChangeModoNormalizacao={setModoNormalizacao}
+            baseComparacao={baseComparacao}
+            onChangeBaseComparacao={setBaseComparacao}
             statusArp={statusArp}
             onChangeStatusArp={setStatusArp}
             tipoData={tipoData}
@@ -702,6 +945,9 @@ export default function HomePage() {
               onOpenTop20Modal={() => setShowTop20Modal(true)}
               onSaveToHistoryManual={handleSaveToHistoryManual}
               savedNotice={savedNotice}
+              isAuditingPdfs={isAuditingPdfs}
+              onAuditarItensPdf={(itens) => executarAuditoriaPdfLote(itens)}
+              onConfirmarConferenciaManualEmLote={handleConfirmarConferenciaManualEmLote}
             />
 
             <AuditAnalyticsDashboard
@@ -720,12 +966,20 @@ export default function HomePage() {
           isOpen={showTop20Modal}
           onClose={() => setShowTop20Modal(false)}
           candidatosTop20={candidatosTop20Ativos}
+          itensQuarentena={itensQuarentenaAtivos}
           selectedKeys={selectedKeys}
           onChangeSelectedKeys={setSelectedKeys}
           incluirClasseB={incluirClasseB}
           onChangeIncluirClasseB={handleToggleIncluirClasseB}
           totalClasseBDisponiveis={totalClasseBDisponiveis}
           criterioClassificacao={criterioClassificacao}
+          isAuditingPdfs={isAuditingPdfs}
+          auditProgress={auditProgress}
+          onAuditarItensPdf={(itens, forcar) =>
+            executarAuditoriaPdfLote(itens, forcar)
+          }
+          onPararAuditoriaPdf={handlePararAuditoriaPdf}
+          onValidarManualmenteItem={handleValidarManualmenteItem}
         />
       )}
 

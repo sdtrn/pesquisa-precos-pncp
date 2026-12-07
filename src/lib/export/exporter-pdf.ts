@@ -152,6 +152,10 @@ export async function gerarRelatorioPdfA4(
         "Funil de Auditoria",
         `Atas Encontradas: ${res.total_atas_encontradas}  |  No Escopo/Período: ${res.atas_validas_escopo_periodo}  |  Itens Avaliados: ${res.total_itens_avaliados}  |  Descartados: ${res.descartados.length}`,
       ],
+      [
+        "Auditoria CGM (PDF × API)",
+        `Verificados no PDF: ${itensSelecionados.filter((i) => i.status_validacao_cgm === "verificado_pdf").length}  |  Corrigidos pelo PDF: ${itensSelecionados.filter((i) => i.status_validacao_cgm === "corrigido_pdf").length}  |  Validados Manualmente: ${itensSelecionados.filter((i) => i.status_validacao_cgm === "validado_manual").length}`,
+      ],
     ],
     columnStyles: {
       0: { cellWidth: 46, fontStyle: "bold", fillColor: [241, 245, 249] },
@@ -237,6 +241,17 @@ export async function gerarRelatorioPdfA4(
         const valOrigFmt = `R$ ${Number(it.valor_original).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
         desc += ` (Valor original na ARP: ${valOrigFmt})`;
       }
+    }
+    if (it.status_validacao_cgm === "verificado_pdf") {
+      desc += `\n[CGM: Verificado no PDF${it.evidencia_pdf?.pagina ? ` (pág. ${it.evidencia_pdf.pagina})` : ""}]`;
+    } else if (it.status_validacao_cgm === "corrigido_pdf") {
+      const apiFmt =
+        it.valor_api_pncp !== undefined
+          ? `R$ ${Number(it.valor_api_pncp).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`
+          : "N/D";
+      desc += `\n[CGM: Corrigido pelo PDF${it.evidencia_pdf?.pagina ? ` pág. ${it.evidencia_pdf.pagina}` : ""} — API: ${apiFmt}]`;
+    } else if (it.status_validacao_cgm === "validado_manual") {
+      desc += `\n[CGM: Validado Manualmente${it.evidencia_pdf?.justificativa_manual ? ` — ${sanitizarCelulaExcel(it.evidencia_pdf.justificativa_manual)}` : ""}]`;
     }
 
     const numItemStr = it.numero_item_lote

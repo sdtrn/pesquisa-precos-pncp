@@ -14,6 +14,9 @@ import {
   Loader2,
   AlertTriangle,
   Calculator,
+  ShieldCheck,
+  FileSearch,
+  X,
 } from "lucide-react";
 import type {
   CriterioClassificacao,
@@ -21,6 +24,7 @@ import type {
   ResultadoPesquisa,
   EstatisticasPrecos,
 } from "@/lib/domain/types";
+import { renderBadgeStatusCgm } from "@/components/Top20SelectionModal";
 import {
   gerarPlanilhaXlsx,
   descreverArquivosEvidenciaItem,
@@ -44,6 +48,9 @@ interface ConsolidatedReportPanelProps {
   onOpenTop20Modal: () => void;
   onSaveToHistoryManual: () => void;
   savedNotice: string | null;
+  isAuditingPdfs?: boolean;
+  onAuditarItensPdf?: (itens: ItemCandidato[]) => Promise<void>;
+  onConfirmarConferenciaManualEmLote?: (keys: string[], justificativa: string) => void;
 }
 
 function triggerBrowserDownload(blob: Blob, filename: string) {
@@ -68,9 +75,30 @@ export function ConsolidatedReportPanel({
   onOpenTop20Modal,
   onSaveToHistoryManual,
   savedNotice,
+  isAuditingPdfs = false,
+  onAuditarItensPdf,
+  onConfirmarConferenciaManualEmLote,
 }: ConsolidatedReportPanelProps) {
   const [isExportingXlsx, setIsExportingXlsx] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [travaModalTarget, setTravaModalTarget] = useState<"xlsx" | "pdf" | null>(null);
+  const [justificativaManualLote, setJustificativaManualLote] = useState(
+    "Valores unitários e numeração das ARPs conferidos manualmente no Portal PNCP pelo auditor."
+  );
+
+  const itensPendentesPdf = itensSelecionados.filter(
+    (it) =>
+      it.status_validacao_cgm !== "verificado_pdf" &&
+      it.status_validacao_cgm !== "corrigido_pdf" &&
+      it.status_validacao_cgm !== "validado_manual"
+  );
+
+  const resumoCgm = {
+    verificados: itensSelecionados.filter((i) => i.status_validacao_cgm === "verificado_pdf").length,
+    corrigidos: itensSelecionados.filter((i) => i.status_validacao_cgm === "corrigido_pdf").length,
+    manuais: itensSelecionados.filter((i) => i.status_validacao_cgm === "validado_manual").length,
+    pendentes: itensPendentesPdf.length,
+  };
 
   const ehDesconto = criterioClassificacao === "maior_desconto";
 
@@ -81,7 +109,7 @@ export function ConsolidatedReportPanel({
   const temUnidadeEspecial =
     !ehDesconto && Boolean(unidadeRefAtiva && unidadeRefAtiva !== "R$");
 
-  const handleDownloadXlsx = async () => {
+  const executarDownloadXlsx = async () => {
     try {
       setIsExportingXlsx(true);
       const buffer = await gerarPlanilhaXlsx(
@@ -102,7 +130,7 @@ export function ConsolidatedReportPanel({
     }
   };
 
-  const handleDownloadPdf = async () => {
+  const executarDownloadPdf = async () => {
     try {
       setIsExportingPdf(true);
       const bytes = await gerarRelatorioPdfA4(
@@ -119,6 +147,22 @@ export function ConsolidatedReportPanel({
     } finally {
       setIsExportingPdf(false);
     }
+  };
+
+  const handleDownloadXlsx = async () => {
+    if (itensPendentesPdf.length > 0 && (onAuditarItensPdf || onConfirmarConferenciaManualEmLote)) {
+      setTravaModalTarget("xlsx");
+      return;
+    }
+    await executarDownloadXlsx();
+  };
+
+  const handleDownloadPdf = async () => {
+    if (itensPendentesPdf.length > 0 && (onAuditarItensPdf || onConfirmarConferenciaManualEmLote)) {
+      setTravaModalTarget("pdf");
+      return;
+    }
+    await executarDownloadPdf();
   };
 
   const handleDownloadCsv = () => {
@@ -226,6 +270,46 @@ export function ConsolidatedReportPanel({
           <div className="mt-4 p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-800 dark:text-emerald-200 text-xs flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <span>{savedNotice}</span>
+          </div>
+        )}
+
+        {itensSelecionados.length > 0 && (
+          <div className="mt-4 p-3 rounded-2xl bg-slate-900/[0.03] dark:bg-white/[0.03] border border-slate-900/[0.08] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-sky-600 dark:text-cyan-400" />
+              <span className="font-bold text-slate-800 dark:text-slate-200">
+                Confiabilidade CGM da Cesta:
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 font-mono text-[11px]">
+                {resumoCgm.verificados} verificado(s) no PDF
+              </span>
+              {resumoCgm.corrigidos > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-800 dark:text-sky-200 font-mono text-[11px]">
+                  {resumoCgm.corrigidos} corrigido(s) pelo PDF
+                </span>
+              )}
+              {resumoCgm.manuais > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-800 dark:text-violet-300 font-mono text-[11px]">
+                  {resumoCgm.manuais} validado(s) manualmente
+                </span>
+              )}
+              {resumoCgm.pendentes > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 font-mono text-[11px]">
+                  {resumoCgm.pendentes} pendente(s) de PDF
+                </span>
+              )}
+            </div>
+            {resumoCgm.pendentes > 0 && onAuditarItensPdf && (
+              <button
+                type="button"
+                disabled={isAuditingPdfs}
+                onClick={() => void onAuditarItensPdf(itensPendentesPdf)}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11px] font-bold bg-emerald-600 text-white hover:brightness-105 disabled:opacity-50"
+              >
+                <FileSearch className="w-3.5 h-3.5" />
+                <span>Auditar {resumoCgm.pendentes} Pendente(s) no PDF</span>
+              </button>
+            )}
           </div>
         )}
 
@@ -345,23 +429,34 @@ export function ConsolidatedReportPanel({
                       {item.descricao_objeto}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono font-bold tabular-nums whitespace-nowrap text-slate-900 dark:text-white">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {item.normalizado && (
-                          <span
-                            title={
-                              item.formula_normalizacao
-                                ? `Cálculo normalizado (Lei 14.133/2021):\n${item.formula_normalizacao}\nOriginal: ${item.valor_original !== undefined ? `R$ ${item.valor_original.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : "não informado"}`
-                                : `Preço normalizado. Original: R$ ${item.valor_original}`
-                            }
-                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-sky-500/15 text-sky-800 dark:text-sky-200 border border-sky-500/25 cursor-help"
-                          >
-                            <Calculator className="w-3 h-3 shrink-0" />
-                            <span className="hidden sm:inline">Norm.</span>
+                      <div className="flex flex-col items-end gap-0.5">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {item.normalizado && (
+                            <span
+                              title={
+                                item.formula_normalizacao
+                                  ? `Cálculo normalizado (Lei 14.133/2021):\n${item.formula_normalizacao}\nOriginal: ${item.valor_original !== undefined ? `R$ ${item.valor_original.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : "não informado"}`
+                                  : `Preço normalizado. Original: R$ ${item.valor_original}`
+                              }
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-sky-500/15 text-sky-800 dark:text-sky-200 border border-sky-500/25 cursor-help"
+                            >
+                              <Calculator className="w-3 h-3 shrink-0" />
+                              <span className="hidden sm:inline">Norm.</span>
+                            </span>
+                          )}
+                          <span>
+                            {formatValorOuTaxa(item.valor_unitario, criterioClassificacao)}
                           </span>
-                        )}
-                        <span>
-                          {formatValorOuTaxa(item.valor_unitario, criterioClassificacao)}
-                        </span>
+                        </div>
+                        {(() => {
+                          const b = renderBadgeStatusCgm(item.status_validacao_cgm);
+                          return (
+                            <span className={`inline-block px-1.5 py-0.2 rounded text-[9px] font-sans font-semibold border ${b.cls}`}>
+                              {b.label}
+                              {item.evidencia_pdf?.pagina ? ` (p.${item.evidencia_pdf.pagina})` : ""}
+                            </span>
+                          );
+                        })()}
                       </div>
                     </td>
                     <td className="py-2.5 px-2 text-center whitespace-nowrap">
@@ -597,6 +692,97 @@ export function ConsolidatedReportPanel({
           {TERMO_DE_USO_DISCLAIMER_TEXTO}
         </p>
       </div>
+
+      {/* Modal de Trava Inteligente CGM na Exportação */}
+      {travaModalTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+          <div className="glass-panel-strong rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-glass-lg border border-amber-500/30">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="p-2 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                  <ShieldCheck className="w-5 h-5" />
+                </span>
+                <div>
+                  <h3 className="font-heading font-bold text-sm text-slate-900 dark:text-white">
+                    Trava Inteligente CGM — Conferência de Evidências
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {itensPendentesPdf.length} de {itensSelecionados.length} item(ns) ainda sem validação direta no PDF oficial da ARP.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTravaModalTarget(null)}
+                className="p-1.5 rounded-lg hover:bg-slate-900/10 dark:hover:bg-white/10"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="text-xs text-slate-700 dark:text-slate-300 space-y-2">
+              <p>
+                Para garantir 100% de fidedignidade em processos da Controladoria-Geral do Município, recomendamos auditar os itens pendentes diretamente nos PDFs das ARPs antes de gerar o relatório final.
+              </p>
+              <label className="block font-semibold text-[11px] text-slate-600 dark:text-slate-400 pt-1">
+                Declaração de Conferência Manual (registrada no relatório caso prossiga sem PDF):
+              </label>
+              <textarea
+                rows={2}
+                value={justificativaManualLote}
+                onChange={(e) => setJustificativaManualLote(e.target.value)}
+                className="input-glass w-full rounded-xl px-3 py-2 text-xs"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setTravaModalTarget(null)}
+                className="btn-glass px-3.5 py-2 rounded-xl text-xs font-semibold"
+              >
+                Cancelar
+              </button>
+              {onAuditarItensPdf && (
+                <button
+                  type="button"
+                  disabled={isAuditingPdfs}
+                  onClick={async () => {
+                    const target = travaModalTarget;
+                    setTravaModalTarget(null);
+                    await onAuditarItensPdf(itensPendentesPdf);
+                    if (target === "xlsx") await executarDownloadXlsx();
+                    else await executarDownloadPdf();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:brightness-105 disabled:opacity-50"
+                >
+                  <FileSearch className="w-3.5 h-3.5" />
+                  <span>Auditar Pendentes no PDF Agora</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={async () => {
+                  const target = travaModalTarget;
+                  if (onConfirmarConferenciaManualEmLote) {
+                    onConfirmarConferenciaManualEmLote(
+                      itensPendentesPdf.map((it) => chaveItemUnica(it)),
+                      justificativaManualLote.trim() ||
+                        "Conferência manual confirmada pelo auditor."
+                    );
+                  }
+                  setTravaModalTarget(null);
+                  if (target === "xlsx") await executarDownloadXlsx();
+                  else await executarDownloadPdf();
+                }}
+                className="btn-ocean-primary px-4 py-2 rounded-xl text-xs font-bold"
+              >
+                Confirmar Conferência Manual e Exportar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

@@ -8,6 +8,7 @@ import {
 } from "@/lib/server/session-edge";
 import { extrairMetadadosRequisicao } from "@/lib/server/auth";
 import { registrarAuditoriaPesquisa } from "@/lib/server/db";
+import { hidratarResultadoComCachePostgres } from "@/lib/server/pdf-auditor";
 
 export const maxDuration = 300; // Fluid Compute Node.js 24 LTS default 300s
 
@@ -65,7 +66,7 @@ export async function POST(req: Request): Promise<Response> {
           frac: 0.01,
         });
 
-        const resultado = await executarPipelinePesquisa(
+        const resultadoBruto = await executarPipelinePesquisa(
           params,
           (msg, frac, parcial) => {
             sendEvent({
@@ -77,7 +78,9 @@ export async function POST(req: Request): Promise<Response> {
           }
         );
 
-        // Envia o resultado imediatamente ao navegador (exatamente como antes)
+        const resultado = await hidratarResultadoComCachePostgres(resultadoBruto);
+
+        // Envia o resultado imediatamente ao navegador (Camada 1 + cache PostgreSQL)
         sendEvent({
           type: "result",
           data: resultado,
